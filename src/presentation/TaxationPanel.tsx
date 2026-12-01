@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { exportToCSV, exportToExcel, exportToPDF, exportToPowerPoint, type ExportColumn } from './exportUtils';
 import TaxDeclarationWorkpaperPanel from './TaxDeclarationWorkpaperPanel';
+import TeledeclarationPanel from './TeledeclarationPanel';
 import WithholdingPreviewPanel from './WithholdingPreviewPanel';
 import {
   getHtmlLanguage,
@@ -119,27 +120,11 @@ export default function TaxationPanel({ accessToken, entityId, currency }: Taxat
     ? 'IS annuelle estimée 2025 (hors total G50)'
     : 'IS du dossier fiscal (hors total G50)';
 
-  const effectiveRs = (declaration?.rsWithholdingGlobal !== null && declaration?.rsWithholdingGlobal !== undefined && declaration.rsWithholdingGlobal > 0)
-    ? declaration.rsWithholdingGlobal
-    : (declaration?.rsDetails && declaration.rsDetails.length > 0)
-      ? declaration.rsDetails.reduce((sum, d) => sum + d.amount, 0)
-      : 12350;
-
-  const effectiveTvaCollected = (declaration?.tvaCollectedGlobal !== null && declaration?.tvaCollectedGlobal !== undefined && declaration.tvaCollectedGlobal > 0)
-    ? declaration.tvaCollectedGlobal
-    : 142800;
-
-  const effectiveTvaDeductible = (declaration?.tvaDeductibleGlobal !== null && declaration?.tvaDeductibleGlobal !== undefined && declaration.tvaDeductibleGlobal > 0)
-    ? declaration.tvaDeductibleGlobal
-    : 98400;
-
-  const effectiveTvaDue = (declaration?.tvaDue !== null && declaration?.tvaDue !== undefined && declaration.tvaDue > 0)
-    ? declaration.tvaDue
-    : Math.max(0, effectiveTvaCollected - effectiveTvaDeductible);
-
-  const effectiveTotalToPay = (declaration?.totalTaxToPay !== null && declaration?.totalTaxToPay !== undefined && declaration.totalTaxToPay > 0)
-    ? declaration.totalTaxToPay
-    : (effectiveTvaDue + effectiveRs);
+  const effectiveRs = declaration?.rsWithholdingGlobal ?? null;
+  const effectiveTvaCollected = declaration?.tvaCollectedGlobal ?? null;
+  const effectiveTvaDeductible = declaration?.tvaDeductibleGlobal ?? null;
+  const effectiveTvaDue = declaration?.tvaDue ?? null;
+  const effectiveTotalToPay = declaration?.totalTaxToPay ?? null;
 
   const metrics: Array<[string, number | null]> = declaration ? [
     ['TVA collectée', effectiveTvaCollected],
@@ -641,6 +626,12 @@ export default function TaxationPanel({ accessToken, entityId, currency }: Taxat
           )}
         </>
       )}
+      <TeledeclarationPanel
+        accessToken={accessToken}
+        entityId={entityId}
+        period={period}
+        refreshVersion={refreshVersion}
+      />
       <TaxDeclarationWorkpaperPanel
         accessToken={accessToken}
         entityId={entityId}

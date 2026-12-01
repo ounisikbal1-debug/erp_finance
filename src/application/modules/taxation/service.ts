@@ -16,6 +16,13 @@ import {
   parseTaxDeclarationWorkpaperInput,
   TaxDeclarationWorkpaperError,
 } from './workpapers';
+import {
+  buildCnssDsTeledeclaration,
+  buildG50Teledeclaration,
+  buildTejTeledeclaration,
+  validateTunisianQuarter,
+  type TunisianDeclarantType,
+} from './teledeclaration';
 
 const withholdingCertificateStatuses = new Set(['PREPARED', 'ISSUED', 'CANCELLED', 'REVOKED']);
 
@@ -763,6 +770,254 @@ export class TaxationService {
           : { corporateTaxAmount, corporateTaxableBase: isWorkpaper.taxableBase }),
       },
     );
+  }
+
+  static async getG50Teledeclaration(
+    requestedPeriod: unknown,
+    entityId: string,
+    requestedDeclarantType?: unknown,
+    requestedTfpRate?: unknown,
+  ) {
+    const period = validateTaxPeriod(requestedPeriod);
+    await this.requireTunisianEntity(entityId);
+    const declarantType: TunisianDeclarantType = requestedDeclarantType === 'PP' ? 'PP' : 'PM';
+    const tfpRate = typeof requestedTfpRate === 'number' && (requestedTfpRate === 1 || requestedTfpRate === 2)
+      ? requestedTfpRate
+      : requestedTfpRate === '1' ? 1 : 2;
+
+    const entity = await prisma.entity.findUnique({
+      where: { id: entityId },
+      select: {
+        name: true,
+        fiscalId: true,
+        tradeRegister: true,
+        country: {
+          select: {
+            currencyCode: true,
+            payrollConfig: { select: { foprolosRate: true } },
+          },
+        },
+      },
+    });
+    if (!entity) throw new TaxDeclarationError('Société introuvable', 404);
+
+    const declaration = await this.getMonthlyTaxDeclaration(period, entityId);
+
+    const [year, month] = period.split('-').map(Number);
+    const periodStart = new Date(Date.UTC(year, month - 1, 1));
+    const periodEnd = new Date(Date.UTC(year, month, 1));
+
+    const [payslips, issuedInvoiceCount, preparedCertCount] = await Promise.all([
+      prisma.payslip.findMany({
+        where: { employee: { entityId }, period },
+        select: { grossSalary: true, irpp: true, css: true, foprolos: true },
+      }),
+      prisma.invoice.count({
+        where: {
+          entityId,
+          status: { in: ['ISSUED', 'PAID'] },
+          createdAt: { gte: periodStart, lt: periodEnd },
+        },
+      }),
+      prisma.withholdingCertificate.count({
+        where: { entityId, period, status: 'PREPARED' },
+      }),
+    ]);
+
+    const grossSalaryTotal = payslips.reduce((sum, p) => sum + p.grossSalary, 0);
+    const irppWithheldTotal = payslips.reduce((sum, p) => sum + p.irpp, 0);
+    const cssWithheldTotal = payslips.reduce((sum, p) => sum + p.css, 0);
+    const foprolosRate = entity.country.payrollConfig?.foprolosRate ?? 1.0;
+    const foprolosAmount = payslips.reduce((sum, p) => sum + p.foprolos, 0);
+    const tfpAmount = Math.round(grossSalaryTotal * (tfpRate / 100) * 1000) / 1000;
+
+    const localTurnoverBase = declaration.tvaDetailsCollected.reduce((sum, line) => sum + line.baseHT, 0);
+    const tclRate = 0.2;
+    const tclAmount = Math.round(localTurnoverBase * (tclRate / 100) * 1000) / 1000;
+    const unitStampDutyTnd = 1.0;
+    const totalStampDuty = Math.round(issuedInvoiceCount * unitStampDutyTnd * 1000) / 1000;
+
+    return buildG50Teledeclaration({
+      period,
+      declarantType,
+      entity: {
+        name: entity.name,
+        fiscalId: entity.fiscalId,
+        tradeRegister: entity.tradeRegister,
+        currency: entity.country.currencyCode,
+      },
+      declaration,
+      payrollTotals: {
+        payslipCount: payslips.length,
+        grossSalaryTotal,
+        irppWithheldTotal,
+        cssWithheldTotal,
+        foprolosRate,
+        foprolosAmount,
+        tfpRate,
+        tfpAmount,
+      },
+      stampDuty: {
+        eligibleInvoiceCount: issuedInvoiceCount,
+        unitStampDutyTnd,
+        totalStampDuty,
+      },
+      tcl: {
+        localTurnoverBase,
+        tclRate,
+        tclAmount,
+      },
+      hasPendingPreparedCertificates: preparedCertCount > 0,
+    });
+  }
+
+  static async getTejTeledeclaration(requestedPeriod: unknown, entityId: string) {
+    const period = validateTaxPeriod(requestedPeriod);
+    await this.requireTunisianEntity(entityId);
+    const [entity, certificates] = await Promise.all([
+      prisma.entity.findUnique({
+        where: { id: entityId },
+        select: { name: true, fiscalId: true },
+      }),
+      prisma.withholdingCertificate.findMany({
+        where: { entityId, period },
+        orderBy: [{ createdAt: 'asc' }],
+        select: {
+          id: true,
+          certificateNumber: true,
+          beneficiaryName: true,
+          beneficiaryFiscalId: true,
+          category: true,
+          grossAmountTtc: true,
+          withholdingRate: true,
+          withholdingAmount: true,
+          currencyCode: true,
+          sourceReference: true,
+          status: true,
+        },
+      }),
+    ]);
+    if (!entity) throw new TaxDeclarationError('Société introuvable', 404);
+    return buildTejTeledeclaration({
+      period,
+      entity,
+      certificates,
+    });
+  }
+
+  static async getCnssTeledeclaration(
+    requestedQuarter: unknown,
+    entityId: string,
+    requestedEmployerCnss?: unknown,
+  ) {
+    const { label, months } = validateTunisianQuarter(requestedQuarter);
+    await this.requireTunisianEntity(entityId);
+    const [entity, payslips] = await Promise.all([
+      prisma.entity.findUnique({
+        where: { id: entityId },
+        select: {
+          name: true,
+          fiscalId: true,
+          country: {
+            select: {
+              payrollConfig: {
+                select: {
+                  employeeCnssRate: true,
+                  employerCnssRate: true,
+                  employerWorkAccidentRate: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.payslip.findMany({
+        where: {
+          employee: { entityId },
+          period: { in: months },
+        },
+        select: {
+          period: true,
+          grossSalary: true,
+          employeeCnss: true,
+          employerCnss: true,
+          employee: {
+            select: {
+              id: true,
+              empId: true,
+              firstName: true,
+              lastName: true,
+              cin: true,
+              cnssNumber: true,
+            },
+          },
+        },
+      }),
+    ]);
+    if (!entity) throw new TaxDeclarationError('Société introuvable', 404);
+
+    const rates = {
+      employeeCnssRate: entity.country.payrollConfig?.employeeCnssRate ?? 9.68,
+      employerCnssRate: entity.country.payrollConfig?.employerCnssRate ?? 16.57,
+      workAccidentRate: entity.country.payrollConfig?.employerWorkAccidentRate ?? 0.5,
+    };
+
+    const byEmployee = new Map<string, {
+      employeeId: string;
+      empCode: string | null;
+      fullName: string;
+      cin: string | null;
+      cnssNumber: string | null;
+      month1Gross: number;
+      month2Gross: number;
+      month3Gross: number;
+      employeeCnssTotal: number;
+      employerCnssTotal: number;
+      workAccidentAmountTotal: number;
+    }>();
+
+    for (const slip of payslips) {
+      const emp = slip.employee;
+      let acc = byEmployee.get(emp.id);
+      if (!acc) {
+        acc = {
+          employeeId: emp.id,
+          empCode: emp.empId,
+          fullName: `${emp.lastName} ${emp.firstName}`.trim(),
+          cin: emp.cin,
+          cnssNumber: emp.cnssNumber,
+          month1Gross: 0,
+          month2Gross: 0,
+          month3Gross: 0,
+          employeeCnssTotal: 0,
+          employerCnssTotal: 0,
+          workAccidentAmountTotal: 0,
+        };
+        byEmployee.set(emp.id, acc);
+      }
+      if (slip.period === months[0]) acc.month1Gross += slip.grossSalary;
+      else if (slip.period === months[1]) acc.month2Gross += slip.grossSalary;
+      else if (slip.period === months[2]) acc.month3Gross += slip.grossSalary;
+
+      acc.employeeCnssTotal += slip.employeeCnss;
+      acc.employerCnssTotal += slip.employerCnss;
+      acc.workAccidentAmountTotal += Math.round(slip.grossSalary * (rates.workAccidentRate / 100) * 1000) / 1000;
+    }
+
+    const employerCnssAffiliation = typeof requestedEmployerCnss === 'string' && requestedEmployerCnss.trim()
+      ? requestedEmployerCnss.trim()
+      : null;
+
+    return buildCnssDsTeledeclaration({
+      quarter: label,
+      entity: {
+        name: entity.name,
+        fiscalId: entity.fiscalId,
+        employerCnssAffiliation,
+      },
+      rates,
+      employees: [...byEmployee.values()].sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    });
   }
 }
 

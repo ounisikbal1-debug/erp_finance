@@ -195,4 +195,43 @@ router.post('/withholding-certificates/:id/revoke', async (req, res) => {
   }
 });
 
+router.get('/teledeclarations/g50', async (req, res) => {
+  try {
+    const entityId = getScopedEntity(res, req.query.entityId);
+    const result = await TaxationService.getG50Teledeclaration(
+      req.query.period,
+      entityId,
+      req.query.declarantType,
+      req.query.tfpRate,
+    );
+    res.json(result);
+  } catch (error) {
+    handleCertificateError(error, res, 'teledeclaration-g50');
+  }
+});
+
+router.get('/teledeclarations/tej', async (req, res) => {
+  try {
+    const entityId = getScopedEntity(res, req.query.entityId);
+    const result = await TaxationService.getTejTeledeclaration(req.query.period, entityId);
+    res.json(result);
+  } catch (error) {
+    handleCertificateError(error, res, 'teledeclaration-tej');
+  }
+});
+
+router.get('/teledeclarations/cnss', async (req, res) => {
+  try {
+    const entityId = getScopedEntity(res, req.query.entityId);
+    const result = await TaxationService.getCnssTeledeclaration(
+      req.query.quarter,
+      entityId,
+      req.query.employerCnss,
+    );
+    res.json(result);
+  } catch (error) {
+    handleCertificateError(error, res, 'teledeclaration-cnss');
+  }
+});
+
 export default router;
