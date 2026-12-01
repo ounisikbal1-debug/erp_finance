@@ -230,7 +230,7 @@ DOSSIERS = [
             "Barème IRPP Progressif à 8 tranches conforme à la Loi de Finances tunisienne en vigueur.",
             "Déductions familiales légales déductibles de l'assiette imposable : 300 DT / an pour le chef de famille, 100 DT / an par enfant à charge.",
             "Cotisation CNSS obligatoire : 9,18 % part salariale régime général + 0,5 % maladie/complémentaire = 9,68 % total salarial.",
-            "Cotisation patronale CNSS : 16,57 % pour le secteur non-agricole, incluant les prestations familiales et les accidents de travail.",
+            "Cotisation patronale CNSS : 17,07 % pour le secteur non-agricole, incluant les prestations familiales et les accidents de travail.",
             "FOPROLOS : Taxe patronale de 1 % sur la masse salariale brute pour le Fonds de Promotion du Logement.",
             "Contribution Sociale de Solidarité (CSS) : 0,5 % applicable sur le revenu imposable pour le redressement des caisses de retraite.",
             "Déclaration Trimestrielle des Salaires CNSS (DS) obligatoire avant le 15 du mois suivant le trimestre échu."

@@ -958,7 +958,7 @@ export class TaxationService {
 
     const rates = {
       employeeCnssRate: entity.country.payrollConfig?.employeeCnssRate ?? 9.68,
-      employerCnssRate: entity.country.payrollConfig?.employerCnssRate ?? 16.57,
+      employerCnssRate: entity.country.payrollConfig?.employerCnssRate ?? 17.07,
       workAccidentRate: entity.country.payrollConfig?.employerWorkAccidentRate ?? 0.5,
     };
 

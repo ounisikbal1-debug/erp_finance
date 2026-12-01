@@ -190,7 +190,7 @@ def generate_prologiciels_doc():
         "Conçu pour traiter les spécificités de la législation sociale et fiscale tunisienne :"
     )
     doc.add_paragraph("• Barème IRPP à 8 Tranches : Calcul progressif automatisé avec prise en compte des déductions familiales (300 DT chef de famille, 100 DT par enfant à charge).")
-    doc.add_paragraph("• Cotisations CNSS : Prélèvement de 9,68 % pour la part salariale et calcul de la part patronale (16,57 % secteur non-agricole).")
+    doc.add_paragraph("• Cotisations CNSS : Prélèvement de 9,68 % pour la part salariale et calcul de la part patronale (17,07 % secteur non-agricole).")
     doc.add_paragraph("• Taxes Annexes : FOPROLOS à 1 % et Contribution Sociale de Solidarité (CSS) à 0,5 %.")
     doc.add_paragraph("• Déclaration Trimestrielle CNSS (DS) : Génération automatisée des états déclaratifs trimestriels pour télé-déclaration.")
 

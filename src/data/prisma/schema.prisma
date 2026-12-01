@@ -298,7 +298,7 @@ model PayrollConfig {
   countryId                String         @unique
   country                  CountryProfile @relation(fields: [countryId], references: [id], onDelete: Cascade)
   employeeCnssRate         Float          @default(9.68) // Cotisation sociale salarié
-  employerCnssRate         Float          @default(16.57) // Cotisation patronale générale
+  employerCnssRate         Float          @default(17.07) // Cotisation patronale générale
   employerWorkAccidentRate Float          @default(0.50) // Accident de travail
   foprolosRate             Float          @default(1.00) // FOPROLOS employeur
   cssRate                  Float          @default(0.50) // Contribution Sociale de Solidarité
@@ -1663,7 +1663,7 @@ model Payslip {
   currencyCode                          String   @default("TND")
   grossSalary                           Float
   employeeCnss                          Float // 9.68%
-  employerCnss                          Float // 16.57%
+  employerCnss                          Float // 17.07%
   foprolos                              Float // 1.00%
   taxableGross                          Float
   irpp                                  Float // Selon barème progressif 8 tranches

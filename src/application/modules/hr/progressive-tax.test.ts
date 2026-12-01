@@ -27,7 +27,7 @@ describe('progressive payroll tax calculation', () => {
         currencySymbol: 'DT',
         payrollConfig: {
           employeeCnssRate: 9.68,
-          employerCnssRate: 16.57,
+          employerCnssRate: 17.07,
           employerWorkAccidentRate: 0.5,
           foprolosRate: 1,
           cssRate: 0.5,

@@ -137,7 +137,7 @@ const CUSTOM_RATES_STORAGE_KEY = 'safe_custom_payroll_rates_v1';
 
 const DEFAULT_CUSTOM_RATES: CustomPayrollRates = {
   cnssEmployeeRate: 9.68,
-  cnssEmployerRate: 16.57,
+  cnssEmployerRate: 17.07,
   workAccidentRate: 0.5,
   foprolosRate: 1.0,
   profExpensesRate: 10.0,

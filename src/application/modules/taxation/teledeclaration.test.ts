@@ -179,7 +179,7 @@ describe('Télédéclaration TEJ (Retenues à la Source) & CNSS DS', () => {
         fiscalId: '0459871/B/A/M/000',
         employerCnssAffiliation: '1234567-89',
       },
-      rates: { employeeCnssRate: 9.68, employerCnssRate: 16.57, workAccidentRate: 0.5 },
+      rates: { employeeCnssRate: 9.68, employerCnssRate: 17.07, workAccidentRate: 0.5 },
       employees: [
         {
           employeeId: 'e1',

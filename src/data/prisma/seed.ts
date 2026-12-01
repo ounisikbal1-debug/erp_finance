@@ -63,7 +63,7 @@ async function main() {
     where: { countryId: tunisia.id },
     update: {
       employeeCnssRate: 9.68,
-      employerCnssRate: 16.57,
+      employerCnssRate: 17.07,
       employerWorkAccidentRate: 0.50,
       foprolosRate: 1.00,
       cssRate: 0.50,
@@ -76,7 +76,7 @@ async function main() {
     create: {
       countryId: tunisia.id,
       employeeCnssRate: 9.68,
-      employerCnssRate: 16.57,
+      employerCnssRate: 17.07,
       employerWorkAccidentRate: 0.50,
       foprolosRate: 1.00,
       cssRate: 0.50,

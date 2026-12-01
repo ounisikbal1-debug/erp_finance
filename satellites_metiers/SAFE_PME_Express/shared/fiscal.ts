@@ -96,7 +96,7 @@ export function computeIrppMonthly(
 
 // ── Cotisations sociales & Assurances patronales modulables ───────────────────
 export const CNSS_EMPLOYEE_RATE = 9.68; // %
-export const CNSS_EMPLOYER_RATE = 17.07; // % (CNSS patronale 16.57% + Accident du travail 0.5%)
+export const CNSS_EMPLOYER_RATE = 17.07; // % (CNSS patronale 17.07% + Accident du travail 0.5%)
 export const CSS_RATE = 0.5; // % contribution sociale de solidarité (0,5 %)
 export const FOPROLOS_RATE = 1.0; // %
 // 3 Assurances modulables exclusivement patronales

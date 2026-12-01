@@ -109,7 +109,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             tranches_irpp_json TEXT NOT NULL,
             taux_cnss_salarie REAL DEFAULT 9.18,
-            taux_cnss_patronal REAL DEFAULT 16.57,
+            taux_cnss_patronal REAL DEFAULT 17.07,
             taux_css REAL DEFAULT 1.0,
             timbre_fiscal REAL DEFAULT 1.000,
             taux_tva_defaut REAL DEFAULT 19.0
@@ -221,7 +221,7 @@ def init_db():
             {"min": 30000, "max": 50000, "taux": 32.0},
             {"min": 50000, "max": 999999999, "taux": 35.0}
         ]
-        c.execute("INSERT INTO fiscal_params (tranches_irpp_json, taux_cnss_salarie, taux_cnss_patronal, taux_css, timbre_fiscal, taux_tva_defaut) VALUES (?, 9.18, 16.57, 1.0, 1.000, 19.0)", (json.dumps(tranches),))
+        c.execute("INSERT INTO fiscal_params (tranches_irpp_json, taux_cnss_salarie, taux_cnss_patronal, taux_css, timbre_fiscal, taux_tva_defaut) VALUES (?, 9.18, 17.07, 1.0, 1.000, 19.0)", (json.dumps(tranches),))
 
     c.execute("SELECT COUNT(*) FROM industrie_depots")
     if c.fetchone()[0] == 0:

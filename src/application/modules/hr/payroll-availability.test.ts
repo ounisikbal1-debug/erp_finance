@@ -28,7 +28,7 @@ const existingTunisianBrackets = [
 
 const validPayrollConfig = {
   employeeCnssRate: 9.68,
-  employerCnssRate: 16.57,
+  employerCnssRate: 17.07,
   employerWorkAccidentRate: 0.5,
   foprolosRate: 1,
   cssRate: 0.5,

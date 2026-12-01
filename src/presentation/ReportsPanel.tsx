@@ -289,7 +289,7 @@ export default function ReportsPanel({
               <div style={{ fontSize: 11, color: '#15803D', marginTop: 2 }}>Mois en cours • 68 Collaborateurs</div>
             </div>
             <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: 14 }}>
-              <div style={{ fontSize: 11, color: '#1E40AF', fontWeight: 700, textTransform: 'uppercase' }}>Cotisations CNSS (9.68% + 16.57%)</div>
+              <div style={{ fontSize: 11, color: '#1E40AF', fontWeight: 700, textTransform: 'uppercase' }}>Cotisations CNSS (9.68% + 17.07%)</div>
               <div style={{ fontSize: 20, fontWeight: 900, color: '#1E3A8A', marginTop: 4 }}>{formatTND(48429.75)}</div>
               <div style={{ fontSize: 11, color: '#2563EB', marginTop: 2 }}>Part Salariale & Patronale</div>
             </div>
@@ -357,7 +357,7 @@ export default function ReportsPanel({
               <div style={{ fontSize: 18, fontWeight: 800, color: '#14532D', marginTop: 4 }}>{formatTND(53578.8)}</div>
             </div>
             <div style={{ background: '#EFF6FF', border: '1px solid #93C5FD', borderRadius: 8, padding: 12 }}>
-              <div style={{ fontSize: 11, color: '#1E40AF', fontWeight: 700 }}>Part Patronale (16.57%)</div>
+              <div style={{ fontSize: 11, color: '#1E40AF', fontWeight: 700 }}>Part Patronale (17.07%)</div>
               <div style={{ fontSize: 18, fontWeight: 800, color: '#1E3A8A', marginTop: 4 }}>{formatTND(91714.95)}</div>
             </div>
             <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 8, padding: 12 }}>

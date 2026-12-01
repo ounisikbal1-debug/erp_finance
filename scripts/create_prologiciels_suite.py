@@ -77,7 +77,7 @@ PROLOGICIELS = [
         "legislation": [
             "Loi de Finances : Barème progressif légal de l'IRPP à 8 tranches",
             "Déductions familiales légales : 300 DT pour chef de famille, 100 DT par enfant à charge (jusqu'à 4 enfants)",
-            "Législation de Sécurité Sociale : Cotisation CNSS salariale à 9.68 % et part patronale à 16.57 % (secteur non-agricole)",
+            "Législation de Sécurité Sociale : Cotisation CNSS salariale à 9.68 % et part patronale à 17.07 % (secteur non-agricole)",
             "Loi n° 77-54 créant le Fonds de Promotion du Logement pour les Salariés (FOPROLOS) : Taux de 1 %",
             "Loi de Finances : Contribution Sociale de Solidarité (CSS) à 0.5 % pour le financement des caisses de retraite",
             "Accords paritaires et conventions collectives sectorielles tunisiennes (grilles de salaires minima)"
