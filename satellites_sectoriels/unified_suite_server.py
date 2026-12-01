@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 ================================================================================
 SAFE ERP - SUITE DE GESTION INTÉGRÉE TUNISIENNE (SERVEUR MASTER UNIQUE)

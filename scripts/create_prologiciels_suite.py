@@ -1,4 +1,4 @@
-﻿import os, sys, json
+import os, sys, json
 
 BASE_DIR = r"C:\Users\USER\OneDrive\Desktop\SAFE_ERP_DRAFT 4"
 CORE_ERP_DIR = os.path.join(BASE_DIR, "SAFE_Grandes_Entreprises")

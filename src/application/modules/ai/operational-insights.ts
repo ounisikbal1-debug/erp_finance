@@ -105,7 +105,13 @@ export class OperationalInsightsService {
           dueAt: null,
         },
       }),
-      Promise.resolve(0),
+      prisma.qualityAction.count({
+        where: {
+          status: { in: ['OPEN', 'IN_PROGRESS'] },
+          dueAt: null,
+          finding: { entityId, status: { notIn: ['CLOSED', 'CANCELLED'] } },
+        },
+      }),
     ]);
 
     return {

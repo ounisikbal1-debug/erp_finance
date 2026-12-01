@@ -1,4 +1,4 @@
-﻿import sqlite3, hashlib, datetime, uuid
+import sqlite3, hashlib, datetime, uuid
 
 conn = sqlite3.connect('src/data/data.db')
 c = conn.cursor()

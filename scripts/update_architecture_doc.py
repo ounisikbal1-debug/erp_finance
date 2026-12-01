@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 r"""
 Mise à jour globale de la documentation SAFE ERP :
 1. Mise à jour de ARCHITECTURE_TECHNIQUE_SAFE_ERP.docx avec la section complète MVC & Services Distincts

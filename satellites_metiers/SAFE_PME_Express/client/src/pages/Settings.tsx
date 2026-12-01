@@ -114,7 +114,7 @@ export default function Settings() {
           borderRadius: "8px",
           marginBottom: "16px",
           backgroundColor: message.type === "success" ? "rgba(22, 163, 74, 0.2)" : "rgba(220, 38, 38, 0.2)",
-          border: 1px solid ,
+          border: message.type === "success" ? "1px solid rgba(74, 222, 128, 0.4)" : "1px solid rgba(248, 113, 113, 0.4)",
           color: message.type === "success" ? "#4ade80" : "#f87171",
           fontWeight: 600,
           fontSize: "13.5px"
