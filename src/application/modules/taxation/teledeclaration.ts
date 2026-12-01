@@ -254,11 +254,22 @@ export function buildG50Teledeclaration(input: G50TeledeclarationInput): G50Tele
     });
   }
 
-  if (input.declaration.unavailableSections.length > 0 || input.declaration.tvaDue === null) {
+  if (input.declaration.tvaDue === null) {
     issues.push({
-      code: 'INCOMPLETE_FISCAL_SECTIONS',
+      code: 'INCOMPLETE_TVA_SECTION',
       severity: 'BLOCKING',
-      message: `Sections fiscales incomplètes ou non rapprochées : ${input.declaration.unavailableSections.join(' ; ') || 'TVA due indisponible'}.`,
+      message: 'Le calcul de la TVA nette due G50 est indisponible ; rapprochez les comptes de TVA (4367/4366) avant dépôt.',
+    });
+  }
+
+  for (const section of input.declaration.unavailableSections) {
+    const isAnnualIs = /imp[ôo]t sur les soci[ée]t[ée]s/i.test(section);
+    const isEmptyRs = /retenues [àa] la source/i.test(section) && input.declaration.rsDetails.length === 0;
+    const isEmpty4366 = /4366/i.test(section) && (input.declaration.tvaDeductibleGlobal ?? 0) === 0;
+    issues.push({
+      code: isAnnualIs ? 'IS_ANNUAL_NOTE' : isEmptyRs ? 'RS_EMPTY_NOTE' : isEmpty4366 ? 'TVA_4366_EMPTY_NOTE' : 'FISCAL_SECTION_REVIEW',
+      severity: (isAnnualIs || isEmptyRs || isEmpty4366) ? 'WARNING' : 'BLOCKING',
+      message: section,
     });
   }
 

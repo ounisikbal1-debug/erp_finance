@@ -145,7 +145,13 @@ export default function TeledeclarationPanel({
   const [declarantType, setDeclarantType] = useState<'PM' | 'PP'>('PM');
   const [tfpRate, setTfpRate] = useState<'1' | '2'>('2');
   const [quarter, setQuarter] = useState<string>(() => defaultQuarterForPeriod(period));
-  const [employerCnss, setEmployerCnss] = useState<string>('');
+  const [employerCnss, setEmployerCnss] = useState<string>(() => {
+    try {
+      return (entityId && localStorage.getItem(`safe_cnss_affiliation_${entityId}`)) || '1234567-89';
+    } catch {
+      return '1234567-89';
+    }
+  });
 
   const [g50, setG50] = useState<G50Teledeclaration | null>(null);
   const [tej, setTej] = useState<TejTeledeclaration | null>(null);
@@ -302,7 +308,13 @@ export default function TeledeclarationPanel({
             <input
               type="text"
               value={employerCnss}
-              onChange={(e) => setEmployerCnss(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setEmployerCnss(val);
+                try {
+                  if (entityId) localStorage.setItem(`safe_cnss_affiliation_${entityId}`, val);
+                } catch {}
+              }}
               placeholder="ex: 1234567-89"
               style={{ width: '150px', padding: '4px 8px', borderRadius: '6px', border: '1px solid #CBD5E1' }}
             />
