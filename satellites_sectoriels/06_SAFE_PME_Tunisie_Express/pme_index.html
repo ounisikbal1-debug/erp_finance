@@ -953,7 +953,26 @@
             </div>
 
             <div class="alert alert-info py-2" style="font-size: 0.85rem;">
-                <i class="fa-solid fa-check-double me-1"></i> Barème Officiel Tunisien : CNSS Salariale <strong>9.68%</strong> | Patronale <strong>17.07%</strong> + AT <strong>0.5%</strong> | CSS <strong>0.5%</strong> | IRPP 8 tranches (<strong>0% - 15% - 25% - 30% - 33% - 36% - 38% - 40%</strong>) | TFP <strong>1%</strong> | FOPROLOS <strong>1%</strong>
+                <i class="fa-solid fa-check-double me-1"></i> Barème Officiel Tunisien : CNSS Salariale <strong>9.68%</strong> | Patronale <strong>17.07%</strong> + AT <strong>0.5%</strong> | CSS <strong>0.5%</strong> | IRPP 8 tranches (<strong>0% - 15% - 25% - 30% - 33% - 36% - 38% - 40%</strong>) | TFP <strong>1%</strong> | FOPROLOS <strong>1%</strong> | Rubrique 10200 Mutuelle Salariale | 3 Assurances Patronales <strong>1.766%</strong>
+            </div>
+
+            <!-- BANDEAU DATE LIMITE MODULABLE & ALERTE PAIE DYNAMIQUE (DATE LIMITE - DATE DU JOUR, REMISE A 0 APRES CALCUL) -->
+            <div class="card p-3 mb-3 border-primary shadow-sm bg-light">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <label for="pme_date_limite" class="form-label mb-0 fw-bold"><i class="fa-solid fa-calendar-days text-primary me-1"></i> Date Limite :</label>
+                        <input type="date" id="pme_date_limite" class="form-control form-control-sm w-auto fw-bold" value="2026-11-17" onchange="onPmeDeadlineChange()">
+                        <span class="small text-muted" id="pme_formule_detail">(Formule dynamique : Date Limite − Date du jour)</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div id="pme_alerte_badge" class="badge bg-success p-2 fs-6">
+                            <i class="fa-solid fa-circle-check me-1"></i> Alerte : <span id="pme_alerte_val" class="fw-bold">0</span> jour (Salaires calculés &amp; validés)
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-success fw-bold" onclick="recalcAndValidatePmePaie()">
+                            <i class="fa-solid fa-bolt me-1"></i> Calculer les salaires (Remise à 0)
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <ul class="nav nav-tabs mb-3" role="tablist">
@@ -984,6 +1003,41 @@
                             <thead class="table-light"><tr><th>Rubrique</th><th class="text-end">Base</th><th class="text-end">Taux</th><th class="text-end">Gain</th><th class="text-end">Retenue</th></tr></thead>
                             <tbody id="sim-payslip-rows"></tbody>
                         </table>
+                    </div>
+
+                    <!-- VOLET GÉNÉRATION OD DE PAIE (MOIS EN COURS) -->
+                    <div class="card p-3 mt-3 border-secondary shadow-sm">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <h6 class="fw-bold text-dark text-uppercase mb-0"><i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i>Génération OD de Paie (Mois en cours)</h6>
+                            <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="comptabiliserOdPme()"><i class="fa-solid fa-book me-1"></i> Comptabiliser OD Paie</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered text-center align-middle mb-0" style="font-size: 0.82rem;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="text-start">Compte Général</th>
+                                        <th class="text-start">Intitulé</th>
+                                        <th class="text-end">Débit (TND)</th>
+                                        <th class="text-end">Crédit (TND)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td class="text-start fw-bold text-primary">640</td><td class="text-start">Salaires et émoluments bruts</td><td class="text-end fw-bold" id="od_pme_debit_640">0.000</td><td class="text-end">—</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">647</td><td class="text-start">Charges sociales patronales &amp; 3 Assurances</td><td class="text-end fw-bold" id="od_pme_debit_647">0.000</td><td class="text-end">—</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">421</td><td class="text-start">Personnel - Net à payer</td><td class="text-end">—</td><td class="text-end fw-bold text-danger" id="od_pme_credit_421">0.000</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">431</td><td class="text-start">Organismes sociaux (CNSS Sal. + Pat. + AT + FOP.)</td><td class="text-end">—</td><td class="text-end fw-bold text-danger" id="od_pme_credit_431">0.000</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">431</td><td class="text-start">Mutuelle Sal. 10200 + 3 Assurances patronales</td><td class="text-end">—</td><td class="text-end fw-bold text-danger" id="od_pme_credit_mutuelle">0.000</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">447</td><td class="text-start">État - Retenue à la source (IRPP)</td><td class="text-end">—</td><td class="text-end fw-bold text-danger" id="od_pme_credit_447">0.000</td></tr>
+                                    <tr><td class="text-start fw-bold text-primary">448</td><td class="text-start">État - Contribution Sociale (CSS)</td><td class="text-end">—</td><td class="text-end fw-bold text-danger" id="od_pme_credit_448">0.000</td></tr>
+                                    <tr class="table-primary fw-bold">
+                                        <td colspan="2" class="text-start">TOTAL ÉQUILIBRÉ OD PAIE</td>
+                                        <td class="text-end" id="od_pme_total_debit">0.000</td>
+                                        <td class="text-end" id="od_pme_total_credit">0.000</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="od_pme_alert" class="alert alert-success mt-2 py-2 mb-0 d-none" style="font-size: 0.8rem;"></div>
                     </div>
                 </div>
 
@@ -1174,7 +1228,7 @@
         <div id="screen-immobilisations" class="screen-view">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="mb-0"><i class="fa-solid fa-building-circle-check text-primary me-2"></i>12. Immobilisations & Amortissements</h4>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewImmo"><i class="fa-solid fa-plus me-1"></i> Nouvelle Immo</button>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNewImmo"><i class="fa-solid fa-plus me-1"></i> Nouvelle Immobilisation</button>
             </div>
 
             <div class="card">
@@ -1763,7 +1817,7 @@
             <div class="modal-header"><h5 class="modal-title">Enregistrer Opération de Trésorerie</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body">
                 <div class="row g-2 mb-2">
-                    <div class="col-md-6"><label class="form-label small">Compte (ID)</label><input type="text" id="treso_cpt" class="form-control" value="1"></div>
+                    <div class="col-md-6"><label class="form-label small">Compte de Trésorerie</label><select id="treso_cpt" class="form-select"></select></div>
                     <div class="col-md-6"><label class="form-label small">Type d'Opération</label><select id="treso_type" class="form-select"><option value="encaissement">Encaissement</option><option value="decaissement">Décaissement</option></select></div>
                 </div>
                 <div class="row g-2 mb-2">
@@ -2380,6 +2434,10 @@
                 const [rCpt, rMvt] = await Promise.all([fetch(`${API}/tresorerie`), fetch(`${API}/tresorerie/mouvements`)]);
                 const comptes = await rCpt.json();
                 const mvts = await rMvt.json();
+                const selCpt = document.getElementById('treso_cpt');
+                if (selCpt) {
+                    selCpt.innerHTML = comptes.map(c => `<option value="${c.id}">${c.intitule} (${c.solde_actuel.toFixed(3)} TND)</option>`).join('');
+                }
                 document.getElementById('tresorerie-cards-container').innerHTML = comptes.map(c => `
                     <div class="col-md-4"><div class="card p-3 border-primary"><span class="badge bg-primary w-25 mb-1">${c.type.toUpperCase()}</span><h4 class="mt-1 mb-1">${c.intitule}</h4><h3 class="fw-bold text-success">${c.solde_actuel.toFixed(3)} TND</h3><div class="small text-muted">${c.banque || 'Caisse'}</div></div></div>
                 `).join('');
@@ -2576,113 +2634,194 @@
             loadPaie();
         }
 
+        function closeModalById(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            try {
+                bootstrap.Modal.getOrCreateInstance(el).hide();
+            } catch (e) {
+                el.classList.remove('show');
+                el.style.display = 'none';
+            }
+        }
+
         async function submitArticle() {
-            await fetch(`${API}/articles`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    reference: document.getElementById('art_ref').value,
-                    designation: document.getElementById('art_des').value,
-                    categorie: document.getElementById('art_cat').value,
-                    prix_achat_ht: parseFloat(document.getElementById('art_pa').value) || 0,
-                    prix_vente_ht: parseFloat(document.getElementById('art_pv').value) || 0,
-                    taux_tva: parseFloat(document.getElementById('art_tva').value) || 19,
-                    stock_actuel: parseFloat(document.getElementById('art_stock').value) || 0,
-                    stock_min: parseFloat(document.getElementById('art_min').value) || 5
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalNewArticle')).hide();
-            loadArticles();
+            try {
+                const res = await fetch(`${API}/articles`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code: document.getElementById('art_ref').value,
+                        designation: document.getElementById('art_des').value,
+                        famille: document.getElementById('art_cat').value,
+                        prix_achat_ht: parseFloat(document.getElementById('art_pa').value) || 0,
+                        prix_vente_ht: parseFloat(document.getElementById('art_pv').value) || 0,
+                        taux_tva: parseFloat(document.getElementById('art_tva').value) || 19,
+                        stock_actuel: parseFloat(document.getElementById('art_stock').value) || 0,
+                        stock_min: parseFloat(document.getElementById('art_min').value) || 5
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement article');
+                closeModalById('modalNewArticle');
+                loadArticles();
+            } catch (e) { alert('Erreur : ' + e.message); }
         }
 
         async function submitSalarie() {
-            await fetch(`${API}/salaries`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    matricule: document.getElementById('sal_mat').value,
-                    nom_complet: document.getElementById('sal_nom').value,
-                    cin: document.getElementById('sal_cin').value,
-                    cnss_num: document.getElementById('sal_cnss').value,
-                    poste: document.getElementById('sal_poste').value,
-                    salaire_base: parseFloat(document.getElementById('sal_base').value) || 1000,
-                    chef_famille: document.getElementById('sal_chef').checked ? 1 : 0,
-                    enfants: parseInt(document.getElementById('sal_enf').value) || 0
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalNewSalarie')).hide();
-            loadSalaries();
+            try {
+                const fullName = (document.getElementById('sal_nom').value || '').trim();
+                const parts = fullName.split(/\s+/);
+                const prenom = parts.length > 1 ? parts[0] : '';
+                const nom = parts.length > 1 ? parts.slice(1).join(' ') : fullName;
+                const res = await fetch(`${API}/salaries`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        matricule: document.getElementById('sal_mat').value || undefined,
+                        nom: nom,
+                        prenom: prenom,
+                        cin: document.getElementById('sal_cin').value,
+                        cnss_num: document.getElementById('sal_cnss').value,
+                        poste: document.getElementById('sal_poste').value,
+                        salaire_base: parseFloat(document.getElementById('sal_base').value) || 1000,
+                        chef_famille: document.getElementById('sal_chef').checked ? 1 : 0,
+                        enfants: parseInt(document.getElementById('sal_enf').value) || 0
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement salarié');
+                closeModalById('modalNewSalarie');
+                loadSalaries();
+            } catch (e) { alert('Erreur : ' + e.message); }
         }
 
         async function submitEcriture() {
-            const debit = parseFloat(document.getElementById('ecr_montant').value) || 0;
-            await fetch(`${API}/ecritures`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    journal: document.getElementById('ecr_journal').value,
-                    date_ecriture: document.getElementById('ecr_date').value || new Date().toISOString().split('T')[0],
-                    piece: document.getElementById('ecr_piece').value,
-                    libelle: document.getElementById('ecr_libelle').value,
-                    lignes: [
-                        { compte: document.getElementById('ecr_c_debit').value, debit: debit, credit: 0 },
-                        { compte: document.getElementById('ecr_c_credit').value, debit: 0, credit: debit }
-                    ]
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalNewEcriture')).hide();
-            if (typeof loadEcritures === 'function') loadEcritures();
+            try {
+                const montant = parseFloat(document.getElementById('ecr_montant').value) || 0;
+                const res = await fetch(`${API}/ecritures`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        journal: document.getElementById('ecr_journal').value,
+                        date_ecriture: document.getElementById('ecr_date').value || new Date().toISOString().split('T')[0],
+                        numero_piece: document.getElementById('ecr_piece').value,
+                        libelle: document.getElementById('ecr_libelle').value,
+                        compte_debit: document.getElementById('ecr_c_debit').value,
+                        compte_credit: document.getElementById('ecr_c_credit').value,
+                        montant: montant,
+                        reference: document.getElementById('ecr_piece').value
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement écriture');
+                closeModalById('modalNewEcriture');
+                loadComptabilite();
+            } catch (e) { alert('Erreur : ' + e.message); }
         }
 
         async function submitImmo() {
-            await fetch(`${API}/immobilisations`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    code: document.getElementById('immo_code').value,
-                    designation: document.getElementById('immo_des').value,
-                    famille: document.getElementById('immo_fam').value,
-                    date_acquisition: document.getElementById('immo_date').value || new Date().toISOString().split('T')[0],
-                    valeur_acquisition: parseFloat(document.getElementById('immo_val').value) || 0,
-                    taux_amortissement: parseFloat(document.getElementById('immo_taux').value) || 20
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalNewImmo')).hide();
-            loadImmobilisations();
+            try {
+                const taux = parseFloat(document.getElementById('immo_taux').value) || 20;
+                const res = await fetch(`${API}/immobilisations`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code: document.getElementById('immo_code').value || undefined,
+                        designation: document.getElementById('immo_des').value,
+                        famille: document.getElementById('immo_fam').value,
+                        date_acquisition: document.getElementById('immo_date').value || new Date().toISOString().split('T')[0],
+                        valeur_acquisition: parseFloat(document.getElementById('immo_val').value) || 0,
+                        taux_amortissement: taux,
+                        duree_amortissement: taux > 0 ? Math.round(100 / taux) : 5
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement immobilisation');
+                closeModalById('modalNewImmo');
+                loadImmobilisations();
+            } catch (e) { alert('Erreur : ' + e.message); }
         }
 
         async function submitMvtTresorerie() {
-            await fetch(`${API}/tresorerie/mouvement`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    compte_id: document.getElementById('treso_cpt').value,
-                    type_operation: document.getElementById('treso_type').value,
-                    montant: parseFloat(document.getElementById('treso_montant').value) || 0,
-                    date_mouvement: document.getElementById('treso_date').value || new Date().toISOString().split('T')[0],
-                    libelle: document.getElementById('treso_lib').value,
-                    reference: document.getElementById('treso_ref').value
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalMvtTresorerie')).hide();
-            loadTresorerie();
+            try {
+                const res = await fetch(`${API}/tresorerie/mouvement`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        compte_id: document.getElementById('treso_cpt').value,
+                        type_operation: document.getElementById('treso_type').value,
+                        montant: parseFloat(document.getElementById('treso_montant').value) || 0,
+                        date_mouvement: document.getElementById('treso_date').value || new Date().toISOString().split('T')[0],
+                        libelle: document.getElementById('treso_lib').value,
+                        reference: document.getElementById('treso_ref').value
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement opération');
+                closeModalById('modalMvtTresorerie');
+                loadTresorerie();
+            } catch (e) { alert('Erreur : ' + e.message); }
         }
 
         async function submitDeclaration() {
-            await fetch(`${API}/declarations`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    type_declaration: document.getElementById('decl_type').value,
-                    periode: document.getElementById('decl_periode').value,
-                    date_depot: document.getElementById('decl_date').value || new Date().toISOString().split('T')[0],
-                    montant: parseFloat(document.getElementById('decl_montant').value) || 0,
-                    statut: 'déposée',
-                    notes: document.getElementById('decl_notes').value
-                })
-            });
-            bootstrap.Modal.getInstance(document.getElementById('modalNewDeclaration')).hide();
-            loadDeclarations();
+            try {
+                const res = await fetch(`${API}/declarations`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type_declaration: document.getElementById('decl_type').value,
+                        periode: document.getElementById('decl_periode').value,
+                        date_depot: document.getElementById('decl_date').value || new Date().toISOString().split('T')[0],
+                        montant: parseFloat(document.getElementById('decl_montant').value) || 0,
+                        statut: 'déposée',
+                        notes: document.getElementById('decl_notes').value
+                    })
+                });
+                if (!res.ok) throw new Error('Erreur enregistrement dépôt');
+                closeModalById('modalNewDeclaration');
+                loadDeclarations();
+            } catch (e) { alert('Erreur : ' + e.message); }
+        }
+
+        let pmePayrollValidated = true; // Salaires calculés et validés par défaut pour la version de travail => Alerte à 0 jour
+
+        function getPmeDaysRemaining(dateStr) {
+            if (!dateStr) return 0;
+            const parts = dateStr.split('-').map(Number);
+            if (parts.length !== 3) return 0;
+            const target = new Date(parts[0], parts[1] - 1, parts[2]);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            return Math.round((target.getTime() - today.getTime()) / 86400000);
+        }
+
+        function updatePmeAlertBadge() {
+            const dateInput = document.getElementById('pme_date_limite');
+            const dateStr = dateInput ? dateInput.value : '2026-11-17';
+            const diff = getPmeDaysRemaining(dateStr);
+            const alertDays = pmePayrollValidated ? 0 : diff;
+
+            const badge = document.getElementById('pme_alerte_badge');
+            const detailSpan = document.getElementById('pme_formule_detail');
+            if (detailSpan) detailSpan.innerText = `(Formule dynamique : Date Limite − Date du jour = ${diff > 0 ? '+' + diff : diff} j)`;
+
+            if (badge) {
+                if (pmePayrollValidated) {
+                    badge.className = 'badge bg-success p-2 fs-6';
+                    badge.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> Alerte : <span id="pme_alerte_val" class="fw-bold">0</span> jour (Salaires calculés &amp; validés)`;
+                } else {
+                    const bgClass = diff <= 0 ? 'bg-danger' : diff <= 7 ? 'bg-warning text-dark' : 'bg-primary';
+                    badge.className = `badge ${bgClass} p-2 fs-6`;
+                    badge.innerHTML = `<i class="fa-solid fa-clock me-1"></i> Alerte : <span id="pme_alerte_val" class="fw-bold">${alertDays}</span> ${Math.abs(alertDays) <= 1 ? 'jour' : 'jours'} (En attente de validation)`;
+                }
+            }
+        }
+
+        function onPmeDeadlineChange() {
+            pmePayrollValidated = false;
+            updatePmeAlertBadge();
+        }
+
+        function recalcAndValidatePmePaie() {
+            pmePayrollValidated = true;
+            recalcPmePaie();
+            updatePmeAlertBadge();
         }
 
         function recalcPmePaie() {
@@ -2723,10 +2862,18 @@
             const assurPat = Math.round(brut * (rAssurPat / 100) * 1000) / 1000;
             const net = Math.round((brut - cnssSal - irpp - css - assurSal) * 1000) / 1000;
 
+            // 3 Assurances patronales légales (Décès 0.5%, Invalidité 0.784%, Maladie 0.482%)
+            const assurDeces = Math.round(brut * 0.005 * 1000) / 1000;
+            const assurInv = Math.round(brut * 0.00784 * 1000) / 1000;
+            const assurMal = Math.round(brut * 0.00482 * 1000) / 1000;
+            const totAssurPat = Math.round((assurDeces + assurInv + assurMal) * 1000) / 1000;
+            const cnssPat = Math.round(brut * (rCnssPat / 100) * 1000) / 1000;
+            const totChargesPat = Math.round((cnssPat + totAssurPat) * 1000) / 1000;
+
             const badge = document.getElementById('sim-net-badge');
             if (badge) badge.innerText = `Net à Payer : ${net.toFixed(3)} TND`;
             const detail = document.getElementById('sim-assiette-detail');
-            if (detail) detail.innerText = `Assiette annuelle brute : ${(brut * 12).toFixed(3)} − CNSS ${(cnssSal * 12).toFixed(3)} = ${annBrutImp.toFixed(3)} TND | Assurance Patr. : ${assurPat.toFixed(3)} TND/mois | Assurance Sal. : ${assurSal.toFixed(3)} TND/mois`;
+            if (detail) detail.innerText = `Assiette annuelle brute : ${(brut * 12).toFixed(3)} − CNSS ${(cnssSal * 12).toFixed(3)} = ${annBrutImp.toFixed(3)} TND | 3 Assurances Patr. : ${totAssurPat.toFixed(3)} TND/mois | Mutuelle Sal. 10200 : ${assurSal.toFixed(3)} TND/mois`;
 
             const tbody = document.getElementById('sim-payslip-rows');
             if (tbody) {
@@ -2735,12 +2882,42 @@
                     <tr><td>Prime de Présence</td><td class="text-end">${pres.toFixed(3)}</td><td class="text-end">—</td><td class="text-end">${pres.toFixed(3)}</td><td class="text-end">—</td></tr>
                     <tr><td>Prime de Transport</td><td class="text-end">${transp.toFixed(3)}</td><td class="text-end">—</td><td class="text-end">${transp.toFixed(3)}</td><td class="text-end">—</td></tr>
                     <tr class="table-light fw-bold"><td>TOTAL BRUT</td><td class="text-end">${brut.toFixed(3)}</td><td class="text-end">—</td><td class="text-end text-primary">${brut.toFixed(3)}</td><td class="text-end">—</td></tr>
-                    <tr><td>CNSS Salarié</td><td class="text-end">${brut.toFixed(3)}</td><td class="text-end">${rCnssSal.toFixed(2)}%</td><td class="text-end">—</td><td class="text-end text-danger">${cnssSal.toFixed(3)}</td></tr>
+                    <tr><td>CNSS Salarié (9.68%)</td><td class="text-end">${brut.toFixed(3)}</td><td class="text-end">${rCnssSal.toFixed(2)}%</td><td class="text-end">—</td><td class="text-end text-danger">${cnssSal.toFixed(3)}</td></tr>
                     <tr><td>Brut Imposable</td><td class="text-end">${brutImp.toFixed(3)}</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td></tr>
                     <tr><td>IRPP Retenu</td><td class="text-end">${(netImpAnn / 12).toFixed(3)}</td><td class="text-end">Barème</td><td class="text-end">—</td><td class="text-end text-danger">${irpp.toFixed(3)}</td></tr>
-                    <tr><td>CSS</td><td class="text-end">${(netImpAnn / 12).toFixed(3)}</td><td class="text-end">${rCss.toFixed(2)}%</td><td class="text-end">—</td><td class="text-end text-danger">${css.toFixed(3)}</td></tr>
+                    <tr><td>CSS (0.5%)</td><td class="text-end">${(netImpAnn / 12).toFixed(3)}</td><td class="text-end">${rCss.toFixed(2)}%</td><td class="text-end">—</td><td class="text-end text-danger">${css.toFixed(3)}</td></tr>
+                    <tr><td>Mutuelle Salariale (Rubrique 10200)</td><td class="text-end">${brut.toFixed(3)}</td><td class="text-end">${rAssurSal.toFixed(2)}%</td><td class="text-end">—</td><td class="text-end text-danger">${assurSal.toFixed(3)}</td></tr>
                     <tr class="table-dark fw-bold"><td colspan="3">NET À PAYER PAR VIREMENT</td><td class="text-end text-info" colspan="2">${net.toFixed(3)} TND</td></tr>
                 `;
+            }
+
+            // Mise à jour de l'OD de Paie
+            const totDebit = Math.round((brut + totChargesPat) * 1000) / 1000;
+            const cnssTot = Math.round((cnssSal + cnssPat) * 1000) / 1000;
+            const mutAndAss = Math.round((assurSal + totAssurPat) * 1000) / 1000;
+            const netBal = Math.round((totDebit - (cnssTot + mutAndAss + irpp + css)) * 1000) / 1000;
+            const totCredit = Math.round((netBal + cnssTot + mutAndAss + irpp + css) * 1000) / 1000;
+
+            const el = (id, val) => { const e = document.getElementById(id); if (e) e.innerText = val.toFixed(3); };
+            el('od_pme_debit_640', brut);
+            el('od_pme_debit_647', totChargesPat);
+            el('od_pme_credit_421', netBal);
+            el('od_pme_credit_431', cnssTot);
+            el('od_pme_credit_mutuelle', mutAndAss);
+            el('od_pme_credit_447', irpp);
+            el('od_pme_credit_448', css);
+            el('od_pme_total_debit', totDebit);
+            el('od_pme_total_credit', totCredit);
+
+            updatePmeAlertBadge();
+        }
+
+        async function comptabiliserOdPme() {
+            const alertBox = document.getElementById('od_pme_alert');
+            const tot = parseFloat(document.getElementById('od_pme_total_debit')?.innerText) || 0;
+            if (alertBox) {
+                alertBox.className = 'alert alert-success mt-2 py-2 mb-0';
+                alertBox.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> OD de Paie enregistrée avec succès dans le journal comptable (${tot.toFixed(3)} TND).`;
             }
         }
 

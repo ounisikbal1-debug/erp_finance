@@ -39,12 +39,29 @@ if ([System.Text.Encoding]::UTF8.GetByteCount($env:SAFE_ERP_AUTH_SECRET) -lt 32)
 
 [int]$apiPort = 0
 if (-not [int]::TryParse($env:PORT, [ref]$apiPort) -or $apiPort -lt 1 -or $apiPort -gt 65535) {
-  throw 'PORT doit Ãªtre un port TCP compris entre 1 et 65535.'
+  throw 'PORT doit être un port TCP compris entre 1 et 65535.'
 }
+
+# Si SAFE est déjà démarré, ouvrir directement l'interface au lieu d'échouer sur port occupé.
+try {
+  $existingHealth = Invoke-RestMethod -Uri "http://127.0.0.1:$apiPort/health" -TimeoutSec 2
+  if ($existingHealth.status -eq 'ok' -and $existingHealth.erp -like 'SAFE*') {
+    $uiRunning = $false
+    try {
+      $uiResp = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5176/' -TimeoutSec 2
+      if ($uiResp.StatusCode -eq 200) { $uiRunning = $true }
+    } catch { }
+    $openUrl = if ($uiRunning) { 'http://127.0.0.1:5176/' } else { "http://localhost:$apiPort/" }
+    Write-Host "SAFE Grandes Entreprises fonctionne déjà : $openUrl" -ForegroundColor Green
+    if (-not $NoBrowser) { Start-Process -FilePath $openUrl }
+    return
+  }
+} catch { }
+
 $listeners = @(Get-NetTCPConnection -LocalPort @($apiPort, 5176) -State Listen -ErrorAction SilentlyContinue)
 if ($listeners.Count -gt 0) {
   $busyPorts = ($listeners | Select-Object -ExpandProperty LocalPort -Unique) -join ', '
-  throw "Le ou les ports $busyPorts sont dÃ©jÃ  utilisÃ©s. Fermez le programme concernÃ© puis relancez SAFE; aucun processus nâ€™a Ã©tÃ© arrÃªtÃ©."
+  throw "Le ou les ports $busyPorts sont déjà utilisés par un autre programme. Fermez le programme concerné puis relancez SAFE."
 }
 
 Write-Host "===============================================================================" -ForegroundColor Cyan

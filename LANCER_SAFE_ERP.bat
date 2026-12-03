@@ -1,6 +1,11 @@
 @echo off
 chcp 65001 >nul
-title SAFE ERP - SystÃ¨me d'Analyse FinanciÃ¨re des Entreprises
+title SAFE ERP - Systeme d'Analyse Financiere des Entreprises
 cd /d "%~dp0"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-safe.ps1"
-exit /b %ERRORLEVEL%
+if errorlevel 1 (
+    echo.
+    pause
+    exit /b 1
+)
+exit /b 0

@@ -17,29 +17,36 @@ if (-not (Test-Path -LiteralPath $distIndex -PathType Leaf)) {
   throw 'Interface de production absente. Exécutez npm run build avant le démarrage.'
 }
 
-$listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($listener) {
-  $Port = 3001
+$candidatePorts = @($Port, 3000, 3001, 3002, 3003, 3004, 3005) | Select-Object -Unique
+foreach ($candidate in $candidatePorts) {
+  $candidateHealth = "http://127.0.0.1:$candidate/health"
+  $candidateUi = "http://localhost:$candidate/"
+  $candidateTarget = if ($App) { "$candidateUi#/app/$App" } else { $candidateUi }
+  try {
+    $health = Invoke-RestMethod -Uri $candidateHealth -TimeoutSec 2
+    if ($health.status -eq 'ok' -and $health.erp -like 'SAFE*') {
+      Write-Host "SAFE fonctionne déjà en local : $candidateTarget" -ForegroundColor Green
+      if (-not $NoBrowser) { Start-Process $candidateTarget }
+      return
+    }
+  } catch { }
 }
 
+$selectedPort = $null
+foreach ($candidate in $candidatePorts) {
+  $listener = Get-NetTCPConnection -LocalPort $candidate -State Listen -ErrorAction SilentlyContinue
+  if (-not $listener) {
+    $selectedPort = $candidate
+    break
+  }
+}
+if (-not $selectedPort) {
+  throw "Tous les ports locaux (3000-3005) sont occupés par d'autres services. Fermez un port ou relancez avec -Port 3010."
+}
+$Port = $selectedPort
 $healthUrl = "http://127.0.0.1:$Port/health"
 $uiUrl = "http://localhost:$Port/"
 $targetUrl = if ($App) { "$uiUrl#/app/$App" } else { $uiUrl }
-try {
-  $health = Invoke-RestMethod -Uri $healthUrl -TimeoutSec 2
-  if ($health.status -eq 'ok' -and $health.erp -like 'SAFE*') {
-    Write-Host "SAFE fonctionne déjà en local : $targetUrl" -ForegroundColor Green
-    if (-not $NoBrowser) { Start-Process $targetUrl }
-    return
-  }
-} catch {
-  # Le port sera contrôlé ci-dessous avant de démarrer SAFE.
-}
-
-$listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($listener) {
-  throw "Le port $Port est occupé par un autre service. Fermez-le ou relancez avec -Port 3002."
-}
 
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 [byte[]]$secretBytes = New-Object byte[] 48
