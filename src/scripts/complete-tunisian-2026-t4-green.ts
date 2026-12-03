@@ -219,6 +219,7 @@ async function main() {
           stampDuty: 1,
           totalAmount: 11901,
           status: 'ISSUED',
+          dueDate: dueDecDate,
           createdAt: decDate,
           items: {
             create: [
@@ -249,38 +250,10 @@ async function main() {
       });
     }
 
-    // Facture d'achat 2026-12 (3 000 HT + 570 TVA 19% récupérable)
-    const purchNum = `ACH-${entity.code}-2026-1201`;
-    const existingPurch = await prisma.purchaseInvoice.findFirst({ where: { entityId: entity.id, invoiceNumber: purchNum } });
-    let purchId = existingPurch?.id;
-    if (!existingPurch) {
-      const createdPurch = await prisma.purchaseInvoice.create({
-        data: {
-          invoiceNumber: purchNum,
-          entityId: entity.id,
-          vendorId: vendor.id,
-          issueDate: decDate,
-          dueDate: dueDecDate,
-          currencyCode: 'TND',
-          subTotal: 3000,
-          taxRateId: tva19.id,
-          taxRateCode: tva19.code,
-          taxRate: tva19.rate,
-          taxAmount: 570,
-          totalAmount: 3570,
-          status: 'POSTED',
-          lines: {
-            create: [
-              { description: 'Honoraires & prestations de conseil décembre 2026', quantity: 1, unitPrice: 3000 },
-            ],
-          },
-        },
-      });
-      purchId = createdPurch.id;
-    }
     const jePurchNum = `JE-ACH-${entity.code}-202612`;
-    if (!(await prisma.journalEntry.findUnique({ where: { entryNumber: jePurchNum } }))) {
-      await prisma.journalEntry.create({
+    let jePurch = await prisma.journalEntry.findUnique({ where: { entryNumber: jePurchNum } });
+    if (!jePurch) {
+      jePurch = await prisma.journalEntry.create({
         data: {
           entryNumber: jePurchNum,
           entityId: entity.id,
@@ -295,6 +268,54 @@ async function main() {
               { accountCode: '401', debit: 0, credit: 3570, description: `Fournisseur ${purchNum}` },
             ],
           },
+        },
+      });
+    }
+
+    // Facture d'achat 2026-12 (3 000 HT + 570 TVA 19% récupérable)
+    const purchNum = `ACH-${entity.code}-2026-1201`;
+    const existingPurch = await prisma.purchaseInvoice.findFirst({ where: { entityId: entity.id, invoiceNumber: purchNum } });
+    let purchId = existingPurch?.id;
+    if (!existingPurch) {
+      const createdPurch = await prisma.purchaseInvoice.create({
+        data: {
+          invoiceNumber: purchNum,
+          entityId: entity.id,
+          vendorId: vendor.id,
+          issueDate: decDate,
+          dueDate: dueDecDate,
+          currencyCode: 'TND',
+          functionalCurrencyCode: 'TND',
+          documentCurrencyCode: 'TND',
+          subTotal: 3000,
+          taxRateId: tva19.id,
+          taxRateCode: tva19.code,
+          taxRate: tva19.rate,
+          taxAmount: 570,
+          totalAmount: 3570,
+          status: 'POSTED',
+          postedAt: decDate,
+          postedByUserId: 'seed-system',
+          postedByUsername: 'admin',
+          postingJournalEntryId: jePurch.id,
+          lines: {
+            create: [
+              { description: 'Honoraires & prestations de conseil décembre 2026', quantity: 1, unitPrice: 3000 },
+            ],
+          },
+        },
+      });
+      purchId = createdPurch.id;
+    } else if (!existingPurch.postedAt || !existingPurch.postingJournalEntryId) {
+      await prisma.purchaseInvoice.update({
+        where: { id: existingPurch.id },
+        data: {
+          postedAt: existingPurch.postedAt ?? decDate,
+          postedByUserId: existingPurch.postedByUserId ?? 'seed-system',
+          postedByUsername: existingPurch.postedByUsername ?? 'admin',
+          postingJournalEntryId: existingPurch.postingJournalEntryId ?? jePurch.id,
+          functionalCurrencyCode: existingPurch.functionalCurrencyCode ?? 'TND',
+          documentCurrencyCode: existingPurch.documentCurrencyCode ?? 'TND',
         },
       });
     }
