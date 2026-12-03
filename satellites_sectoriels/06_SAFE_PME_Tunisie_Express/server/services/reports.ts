@@ -38,10 +38,6 @@ function firstDigit(code: string): string {
   return code.trim().charAt(0);
 }
 
-function sum(rows: Bal[], pred: (c: string) => boolean, side: "debit" | "credit"): number {
-  return rows.filter((r) => pred(r.accountCode)).reduce((s, r) => s + (side === "debit" ? r.debit : r.credit), 0);
-}
-
 function lines(rows: Bal[], pred: (c: string) => boolean, side: "debit" | "credit"): ReportLine[] {
   return rows
     .filter((r) => pred(r.accountCode))
@@ -75,8 +71,11 @@ export async function buildBalanceSheet(ownerId: string, from: string, to: strin
     .map((r) => ({ code: r.accountCode, label: r.accountLabel || r.accountCode, amount: r.debit - r.credit }))
     .sort((a, b) => a.code.localeCompare(b.code));
 
-  // Trésorerie (classe 5)
-  const tresorerie = lines(rows, (c) => firstDigit(c) === "5", "debit");
+  // Trésorerie actif (classe 5, solde débiteur)
+  const tresorerie = rows
+    .filter((r) => firstDigit(r.accountCode) === "5" && r.debit - r.credit > 0)
+    .map((r) => ({ code: r.accountCode, label: r.accountLabel || r.accountCode, amount: r.debit - r.credit }))
+    .sort((a, b) => a.code.localeCompare(b.code));
 
   const assets: ReportSection[] = [
     { title: "Actif immobilisé net", lines: [...immobilisations, ...amortissements.map((a) => ({ ...a, amount: -a.amount }))], total: netImmobilisations },
@@ -88,15 +87,15 @@ export async function buildBalanceSheet(ownerId: string, from: string, to: strin
   // Passif : capitaux propres (classe 1)
   const capitaux = lines(rows, (c) => firstDigit(c) === "1", "credit");
 
-  // Dettes (classe 4, solde créditeur)
+  // Dettes & trésorerie passif (classes 4 et 5 à solde créditeur)
   const dettes = rows
-    .filter((r) => firstDigit(r.accountCode) === "4" && r.credit - r.debit > 0)
+    .filter((r) => (firstDigit(r.accountCode) === "4" || firstDigit(r.accountCode) === "5") && r.credit - r.debit > 0)
     .map((r) => ({ code: r.accountCode, label: r.accountLabel || r.accountCode, amount: r.credit - r.debit }))
     .sort((a, b) => a.code.localeCompare(b.code));
 
-  // Résultat = produits (7) − charges (6)
-  const produits = sum(rows, (c) => firstDigit(c) === "7", "credit");
-  const charges = sum(rows, (c) => firstDigit(c) === "6", "debit");
+  // Résultat net de mouvements = produits nets (classe 7 : crédit − débit) − charges nettes (classe 6 : débit − crédit)
+  const produits = rows.filter((r) => firstDigit(r.accountCode) === "7").reduce((s, r) => s + (r.credit - r.debit), 0);
+  const charges = rows.filter((r) => firstDigit(r.accountCode) === "6").reduce((s, r) => s + (r.debit - r.credit), 0);
   const result = produits - charges;
 
   const liabilities: ReportSection[] = [
