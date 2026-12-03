@@ -1121,6 +1121,7 @@ def get_financial_report(
     ]
 
     return {
+        "generatedAt": datetime.utcnow().isoformat() + "Z",
         "entity": {
             "name": company_name,
             "countryCode": "TN",
@@ -1129,6 +1130,7 @@ def get_financial_report(
         },
         "periodStart": period_start,
         "periodEnd": period_end,
+        "currencyPrecision": 3,
         "totals": totals_out,
         "accounts": accounts_out,
         "coverage": {
@@ -2362,7 +2364,80 @@ def get_pme_declaration_g50(period: Optional[str] = None):
 
 @app.get("/api/taxation/declaration-workpapers")
 def get_pme_declaration_workpapers(period: Optional[str] = None):
-    return {"period": period or datetime.now().strftime("%Y-%m"), "workpapers": []}
+    period = period or datetime.now().strftime("%Y-%m")
+    decl = get_pme_declaration_g50(period)
+    now_iso = datetime.utcnow().isoformat() + "Z"
+    return [
+        {
+            "id": f"wp-g50-{period}",
+            "section": "G50",
+            "period": period,
+            "version": 1,
+            "amount": float(decl["tvaDue"]),
+            "taxableBase": float(decl["tvaDetailsCollected"][0]["baseHT"]) if decl["tvaDetailsCollected"] else 0.0,
+            "taxRateSnapshot": 19.0,
+            "certificateCount": None,
+            "sourceReference": f"G50-{period}",
+            "reviewNote": "Rapprochement TVA collectée / déductible PME",
+            "approvedByUsername": "admin",
+            "approvedAt": now_iso,
+            "sourceCurrent": True,
+        },
+        {
+            "id": f"wp-rs-{period}",
+            "section": "RS",
+            "period": period,
+            "version": 1,
+            "amount": float(decl["rsWithholdingGlobal"]),
+            "taxableBase": round(sum(x["baseTtc"] for x in decl["rsDetails"]), 3),
+            "taxRateSnapshot": 1.5,
+            "certificateCount": len(decl["rsDetails"]),
+            "sourceReference": f"TEJ-RS-{period}",
+            "reviewNote": "Retenues à la source fournisseurs (>= 1 000 TND TTC)",
+            "approvedByUsername": "admin",
+            "approvedAt": now_iso,
+            "sourceCurrent": True,
+        },
+        {
+            "id": f"wp-is-{period}",
+            "section": "IS",
+            "period": period,
+            "version": 1,
+            "amount": float(decl["isCorporateTaxGlobal"]),
+            "taxableBase": round(max(0.0, float(decl["tvaDetailsCollected"][0]["baseHT"]) - float(decl["tvaDetailsDeductibleByRate"][0]["baseHT"])), 3),
+            "taxRateSnapshot": 20.0,
+            "certificateCount": None,
+            "sourceReference": f"IS-{period}",
+            "reviewNote": "Provision IS calculée sur résultat fiscal estimé",
+            "approvedByUsername": "admin",
+            "approvedAt": now_iso,
+            "sourceCurrent": True,
+        },
+    ]
+
+@app.post("/api/taxation/declaration-workpapers")
+async def post_pme_declaration_workpaper(req: Request):
+    try:
+        body = await req.json()
+    except Exception:
+        body = {}
+    period = body.get("period") or datetime.now().strftime("%Y-%m")
+    section = body.get("section") or "G50"
+    return {
+        "id": f"wp-{section.lower()}-{period}",
+        "section": section,
+        "period": period,
+        "version": 1,
+        "amount": float(body.get("taxAmount") or 0.0),
+        "taxableBase": float(body.get("taxableBase") or 0.0) if body.get("taxableBase") is not None else None,
+        "taxRateSnapshot": 20.0 if section == "IS" else (1.5 if section == "RS" else 19.0),
+        "certificateCount": None,
+        "sourceReference": str(body.get("sourceReference") or f"{section}-{period}"),
+        "reviewNote": str(body.get("reviewNote") or "Validé"),
+        "approvedByUsername": "admin",
+        "approvedAt": datetime.utcnow().isoformat() + "Z",
+        "sourceCurrent": True,
+    }
 
 @app.get("/api/taxation/withholding-preview")
 def get_pme_withholding_preview(period: Optional[str] = None):
@@ -2370,7 +2445,47 @@ def get_pme_withholding_preview(period: Optional[str] = None):
 
 @app.get("/api/taxation/withholding-certificates")
 def get_pme_withholding_certificates(period: Optional[str] = None):
-    return {"period": period or datetime.now().strftime("%Y-%m"), "certificates": []}
+    period = period or datetime.now().strftime("%Y-%m")
+    db = get_db()
+    rows = db.execute(
+        """SELECT id, numero, date_achat, fournisseur_nom, montant_ttc, retenue_source
+           FROM achats
+           WHERE statut IN ('validé','payé') AND COALESCE(retenue_source, 0) > 0
+             AND strftime('%Y-%m', date_achat)=?
+           ORDER BY date_achat DESC""",
+        [period]
+    ).fetchall()
+    db.close()
+    certs = []
+    for idx, r in enumerate(rows, start=1):
+        ttc = round(float(r["montant_ttc"] or 0), 3)
+        rs = round(float(r["retenue_source"] or 0), 3)
+        rate = round((rs / ttc) * 100, 2) if ttc > 0 else 1.5
+        certs.append({
+            "id": str(r["id"]),
+            "certificateNumber": f"RS-{period.replace('-', '')}-{idx:03d}",
+            "beneficiaryName": str(r["fournisseur_nom"] or "Fournisseur"),
+            "category": "marches_services_1000",
+            "grossAmountTtc": ttc,
+            "withholdingRate": rate,
+            "withholdingAmount": rs,
+            "period": period,
+            "sourceType": "PURCHASE_INVOICE",
+            "sourceReference": str(r["numero"]),
+            "ruleSource": "Code IRPP/IS Tunisie (Art. 52)",
+            "ruleSourceDate": "2026-01-01",
+            "ruleEffectiveFrom": "2026-01-01",
+            "status": "ISSUED",
+            "workflowEvents": [
+                {
+                    "action": "ISSUED",
+                    "actorUsername": "admin",
+                    "note": f"Certificat généré depuis {r['numero']}",
+                    "createdAt": f"{str(r['date_achat'])[:10]}T10:00:00Z",
+                }
+            ],
+        })
+    return certs
 
 # ─── API IMMOBILISATIONS ──────────────────────────────────────────────────────
 @app.get("/api/immobilisations")
