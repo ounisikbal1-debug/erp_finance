@@ -103,6 +103,7 @@ interface TeledeclarationPanelProps {
   entityId: string | null;
   period: string;
   refreshVersion: number;
+  allowedTabs?: Array<'G50' | 'TEJ' | 'CNSS'>;
 }
 
 function downloadTextFile(fileName: string, content: string, mimeType: string) {
@@ -136,12 +137,18 @@ export default function TeledeclarationPanel({
   entityId,
   period,
   refreshVersion,
+  allowedTabs = ['G50', 'TEJ', 'CNSS'],
 }: TeledeclarationPanelProps) {
   const language = useInterfaceLanguage();
   const text = (value: string) => translateBusinessText(language, value);
   const locale = getHtmlLanguage(language);
 
-  const [activeTab, setActiveTab] = useState<'G50' | 'TEJ' | 'CNSS'>('G50');
+  const [activeTab, setActiveTab] = useState<'G50' | 'TEJ' | 'CNSS'>(() => allowedTabs[0] ?? 'G50');
+  useEffect(() => {
+    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0]);
+    }
+  }, [allowedTabs, activeTab]);
   const [declarantType, setDeclarantType] = useState<'PM' | 'PP'>('PM');
   const [tfpRate, setTfpRate] = useState<'1' | '2'>('2');
   const [quarter, setQuarter] = useState<string>(() => defaultQuarterForPeriod(period));
@@ -260,15 +267,21 @@ export default function TeledeclarationPanel({
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" style={tabButtonStyle(activeTab === 'G50')} onClick={() => setActiveTab('G50')}>
-            G50 Mensuelle (Jibaya)
-          </button>
-          <button type="button" style={tabButtonStyle(activeTab === 'TEJ')} onClick={() => setActiveTab('TEJ')}>
-            TEJ Retenues à la Source
-          </button>
-          <button type="button" style={tabButtonStyle(activeTab === 'CNSS')} onClick={() => setActiveTab('CNSS')}>
-            CNSS DS Trimestrielle
-          </button>
+          {allowedTabs.includes('G50') && (
+            <button type="button" style={tabButtonStyle(activeTab === 'G50')} onClick={() => setActiveTab('G50')}>
+              G50 Mensuelle (Jibaya)
+            </button>
+          )}
+          {allowedTabs.includes('TEJ') && (
+            <button type="button" style={tabButtonStyle(activeTab === 'TEJ')} onClick={() => setActiveTab('TEJ')}>
+              TEJ Retenues à la Source
+            </button>
+          )}
+          {allowedTabs.includes('CNSS') && (
+            <button type="button" style={tabButtonStyle(activeTab === 'CNSS')} onClick={() => setActiveTab('CNSS')}>
+              CNSS DS Trimestrielle
+            </button>
+          )}
         </div>
       </div>
 

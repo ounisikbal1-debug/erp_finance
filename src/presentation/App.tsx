@@ -581,7 +581,7 @@ export const STANDALONE_APPS: Record<SafeStandaloneAppId, StandaloneAppConfig> =
     icon: '/icons/stocks.png',
     badge: 'PUMP & Douane AT/ACT',
     accentColor: '#0D9488',
-    modules: ['dashboard', 'stocks', 'mrpPlanning', 'customsRegimes', 'purchases', 'taxation', 'generalSettings', 'reportsExport'],
+    modules: ['dashboard', 'stocks', 'mrpPlanning', 'customsRegimes', 'purchases', 'generalSettings', 'reportsExport'],
     defaultModule: 'dashboard',
     reportModuleLabel: 'Rapports des Stocks & Mouvements',
     reportModuleCategory: 'STOCKS & MAGASINS',
@@ -654,7 +654,7 @@ export const STANDALONE_APPS: Record<SafeStandaloneAppId, StandaloneAppConfig> =
     icon: '/icons/production.png',
     badge: 'Industrie & Fabrication',
     accentColor: '#D97706',
-    modules: ['dashboard', 'activities', 'mrpPlanning', 'stocks', 'maintenance', 'quality', 'taxation', 'generalSettings', 'reportsExport'],
+    modules: ['dashboard', 'activities', 'mrpPlanning', 'stocks', 'maintenance', 'quality', 'generalSettings', 'reportsExport'],
     defaultModule: 'dashboard',
     reportModuleLabel: 'Rapports de Production & GPAO',
     reportModuleCategory: 'PRODUCTION & GPAO',
@@ -668,7 +668,7 @@ export const STANDALONE_APPS: Record<SafeStandaloneAppId, StandaloneAppConfig> =
     icon: '/icons/immobilisations.png',
     badge: 'Norme SCE & Fiscalité DGI',
     accentColor: '#0284C7',
-    modules: ['dashboard', 'assetsManagement', 'accountingEntry', 'generalBalance', 'controlling', 'taxation', 'generalSettings', 'reportsExport'],
+    modules: ['dashboard', 'assetsManagement', 'accountingEntry', 'generalBalance', 'controlling', 'generalSettings', 'reportsExport'],
     defaultModule: 'dashboard',
     reportModuleLabel: 'Rapports des Actifs & Amortissements',
     reportModuleCategory: 'IMMOBILISATIONS',
@@ -743,7 +743,7 @@ export const INITIAL_ROLE_PERMISSIONS: Record<UserRole, NavModule[]> = {
   ],
   HR_MANAGER: ['dashboard', 'decisionSupport', 'payrollEngine', 'hrDeep', 'hrWorkflows', 'quality', 'taxation', 'reportsExport'],
   SALES_OFFICER: ['dashboard', 'decisionSupport', 'sales', 'tunisianEInvoices', 'agedReceivables', 'taxation', 'reportsExport'],
-  LOGISTICS_MGR: ['dashboard', 'decisionSupport', 'stocks', 'mrpPlanning', 'activities', 'maintenance', 'customsRegimes', 'quality', 'taxation', 'reportsExport'],
+  LOGISTICS_MGR: ['dashboard', 'decisionSupport', 'stocks', 'mrpPlanning', 'activities', 'maintenance', 'customsRegimes', 'quality', 'reportsExport'],
 };
 
 // Profils Financiers par Filiale
@@ -2463,6 +2463,13 @@ export const App: React.FC = () => {
             accessToken={apiAccessToken}
             entityId={apiEntityId}
             currency={currency}
+            allowedTeledeclarationTabs={
+              standaloneApp === 'INVOICING'
+                ? ['G50', 'TEJ']
+                : standaloneApp === 'HR' || standaloneApp === 'PAYROLL'
+                  ? ['CNSS']
+                  : ['G50', 'TEJ', 'CNSS']
+            }
           />
         );
 

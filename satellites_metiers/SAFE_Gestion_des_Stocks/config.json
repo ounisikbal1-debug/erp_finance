@@ -13,8 +13,7 @@
         "mrpPlanning",
         "customsRegimes",
         "purchases",
-        "reportsExport",
-        "taxation"
+        "reportsExport"
     ],
     "default_module": "dashboard",
     "legislation": [

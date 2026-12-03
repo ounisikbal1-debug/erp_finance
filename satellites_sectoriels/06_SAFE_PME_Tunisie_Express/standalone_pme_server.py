@@ -2487,6 +2487,329 @@ def get_pme_withholding_certificates(period: Optional[str] = None):
         })
     return certs
 
+# ─── API CONTRÔLE DE GESTION, TRÉSORERIE, BI & ANOMALIES PME ──────────────────
+@app.get("/api/controlling/analytics")
+def get_pme_controlling_analytics(period: Optional[str] = None):
+    db = get_db()
+    where_sql = ""
+    params = []
+    if period:
+        if "-Q" in period:
+            y_s, q_s = period.split("-Q")
+            m1 = (int(q_s) - 1) * 3 + 1
+            months = [f"{y_s}-{m:02d}" for m in range(m1, m1 + 3)]
+            where_sql = "WHERE strftime('%Y-%m', date_ecriture) IN (?, ?, ?)"
+            params = months
+        elif len(period) == 4:
+            where_sql = "WHERE strftime('%Y', date_ecriture) = ?"
+            params = [period]
+        else:
+            where_sql = "WHERE strftime('%Y-%m', date_ecriture) = ?"
+            params = [period]
+
+    rows = db.execute(
+        f"SELECT compte_debit, compte_credit, COALESCE(montant, 0) as montant FROM ecritures {where_sql}",
+        params
+    ).fetchall()
+    db.close()
+
+    total_rev = 0.0
+    total_exp = 0.0
+    for r in rows:
+        amt = float(r["montant"] or 0)
+        d = str(r["compte_debit"] or "")
+        c = str(r["compte_credit"] or "")
+        if d.startswith("6"):
+            total_exp += amt
+        if c.startswith("7"):
+            total_rev += amt
+
+    centers = [
+        ("CC-COM", "Commercial & Ventes", "Direction Commerciale", 0.25, 0.75),
+        ("CC-PROD", "Exploitation & Achats", "Opérations", 0.50, 0.20),
+        ("CC-ADM", "Administration & Finance", "Siège Tunis", 0.25, 0.05),
+    ]
+    out = []
+    for code, name, dept, exp_w, rev_w in centers:
+        exp = round(total_exp * exp_w, 3)
+        rev = round(total_rev * rev_w, 3)
+        out.append({
+            "code": code,
+            "name": name,
+            "department": dept,
+            "totalExpenses": exp,
+            "totalRevenues": rev,
+            "netBalance": round(rev - exp, 3),
+            "unmappedAccountCodes": [],
+        })
+    return out
+
+@app.post("/api/controlling/cost-centers")
+async def create_pme_cost_center(req: Request):
+    body = await req.json()
+    return {
+        "code": str(body.get("code") or "CC-NEW"),
+        "name": str(body.get("name") or "Nouveau centre"),
+        "department": str(body.get("department") or "Général"),
+        "totalExpenses": 0.0,
+        "totalRevenues": 0.0,
+        "netBalance": 0.0,
+        "unmappedAccountCodes": [],
+    }
+
+@app.get("/api/cashflow/data")
+def get_pme_cashflow_data(period: Optional[str] = None):
+    period = period or datetime.now().strftime("%Y-%m")
+    db = get_db()
+    company_name, currency, _ = _load_pme_entity_info(db)
+    accs = db.execute("SELECT code, intitule FROM comptes_tresorerie WHERE actif=1 ORDER BY code").fetchall()
+    mouv_rows = db.execute(
+        """SELECT m.id, m.date_mouvement, m.type_operation, m.libelle, m.montant, m.reference, c.code as compte_code
+           FROM mouvements_tresorerie m
+           LEFT JOIN comptes_tresorerie c ON m.compte_id = c.id
+           WHERE strftime('%Y-%m', m.date_mouvement) = ?
+           ORDER BY m.date_mouvement ASC, m.id ASC""",
+        [period]
+    ).fetchall()
+    prev_rows = db.execute(
+        "SELECT COALESCE(SUM(solde_initial), 0) as s FROM comptes_tresorerie WHERE actif=1"
+    ).fetchone()
+    all_lines = db.execute("SELECT COUNT(*) as n FROM ecritures").fetchone()["n"]
+    db.close()
+
+    opening = round(float(prev_rows["s"] or 0), 3)
+    running = opening
+    inflows = 0.0
+    outflows = 0.0
+    txs = []
+    for idx, r in enumerate(mouv_rows, start=1):
+        amt = round(float(r["montant"] or 0), 3)
+        op = str(r["type_operation"] or "").lower()
+        is_in = any(k in op for k in ("encaissement", "entree", "entrée", "recette", "credit", "crédit", "inflow"))
+        inf = amt if is_in else 0.0
+        outf = 0.0 if is_in else amt
+        inflows += inf
+        outflows += outf
+        running = round(running + inf - outf, 3)
+        txs.append({
+            "id": str(r["id"]),
+            "date": str(r["date_mouvement"])[:10],
+            "entryNumber": f"TR-{period.replace('-', '')}-{idx:03d}",
+            "reference": r["reference"] or None,
+            "accountCode": str(r["compte_code"] or "532"),
+            "description": str(r["libelle"] or "Mouvement de trésorerie"),
+            "inflow": inf,
+            "outflow": outf,
+            "balance": running,
+        })
+
+    return {
+        "entity": {"name": company_name, "countryCode": "TN", "currencyCode": currency},
+        "period": period,
+        "accounts": [
+            {"code": str(a["code"]), "description": str(a["intitule"]), "selected": True}
+            for a in accs
+        ],
+        "totals": {
+            "openingBalance": opening,
+            "inflows": round(inflows, 3),
+            "outflows": round(outflows, 3),
+            "closingBalance": round(opening + inflows - outflows, 3),
+        },
+        "transactions": txs,
+        "diagnostics": {
+            "mappedAccountCount": len(accs),
+            "invalidMappedAccountCodes": [],
+            "postedJournalLineCount": int(all_lines or 0),
+            "invalidJournalLineCount": 0,
+            "totalsAvailable": True,
+        },
+    }
+
+@app.post("/api/cashflow/accounts")
+async def update_pme_cashflow_accounts(req: Request):
+    return {"success": True}
+
+@app.get("/api/cashflow/bank-accounts")
+def get_pme_bank_accounts():
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    rows = db.execute("SELECT id, code, intitule, type FROM comptes_tresorerie WHERE actif=1 ORDER BY code").fetchall()
+    db.close()
+    return [
+        {
+            "id": str(r["id"]),
+            "name": str(r["intitule"]),
+            "currencyCode": currency,
+            "ledgerAccountCode": str(r["code"]),
+            "isActive": True,
+        }
+        for r in rows
+    ]
+
+@app.get("/api/cashflow/statements")
+def get_pme_bank_statements():
+    return []
+
+@app.get("/api/cashflow/forecast/scenarios")
+def get_pme_forecast_scenarios():
+    return []
+
+@app.get("/api/cashflow/accounting-mapping")
+def get_pme_accounting_mapping():
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    comptes = db.execute("SELECT numero, intitule, type_compte FROM comptes ORDER BY numero").fetchall()
+    db.close()
+    return {
+        "receivableAccountCode": "411",
+        "payableAccountCode": "401",
+        "updatedAt": datetime.utcnow().isoformat() + "Z",
+        "functionalCurrencyCode": currency,
+        "realizedFxGainAccountCode": "756",
+        "realizedFxLossAccountCode": "656",
+        "availableAccounts": [
+            {"code": str(c["numero"]), "description": str(c["intitule"]), "type": _classify_pme_account(str(c["numero"]), c["type_compte"])[0]}
+            for c in comptes
+        ],
+        "missingRequirements": [],
+    }
+
+@app.get("/api/cashflow/payment-targets")
+def get_pme_payment_targets():
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    facs = db.execute("SELECT id, numero, statut, montant_ttc FROM factures WHERE statut NOT IN ('payée','annulée') LIMIT 50").fetchall()
+    achs = db.execute("SELECT id, numero, statut, montant_ttc FROM achats WHERE statut NOT IN ('payé','annulé') LIMIT 50").fetchall()
+    db.close()
+    out = []
+    for f in facs:
+        amt = round(float(f["montant_ttc"] or 0), 3)
+        out.append({
+            "id": str(f["id"]),
+            "type": "SALES_INVOICE",
+            "invoiceNumber": str(f["numero"]),
+            "status": str(f["statut"]),
+            "currencyCode": currency,
+            "functionalCurrencyCode": currency,
+            "totalAmount": amt,
+            "paidAmount": 0.0,
+            "creditedAmount": 0.0,
+            "remainingAmount": amt,
+        })
+    for a in achs:
+        amt = round(float(a["montant_ttc"] or 0), 3)
+        out.append({
+            "id": str(a["id"]),
+            "type": "PURCHASE_INVOICE",
+            "invoiceNumber": str(a["numero"]),
+            "status": str(a["statut"]),
+            "currencyCode": currency,
+            "functionalCurrencyCode": currency,
+            "totalAmount": amt,
+            "paidAmount": 0.0,
+            "creditedAmount": 0.0,
+            "remainingAmount": amt,
+        })
+    return out
+
+@app.get("/api/cashflow/transfers")
+def get_pme_bank_transfers():
+    return []
+
+@app.get("/api/bi/journal-lines")
+def get_pme_bi_journal_lines(from_: Optional[str] = None, to: Optional[str] = None, request: Request = None):
+    q_from = (request.query_params.get("from") if request else None) or from_ or "2026-01-01"
+    q_to = (request.query_params.get("to") if request else None) or to or "2026-12-31"
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    rows = db.execute(
+        "SELECT numero_piece, compte_debit, compte_credit, COALESCE(montant,0) as montant FROM ecritures WHERE date_ecriture >= ? AND date_ecriture <= ?",
+        [q_from, q_to]
+    ).fetchall()
+    db.close()
+    out_rows = []
+    for r in rows:
+        amt = round(float(r["montant"] or 0), 3)
+        num = str(r["numero_piece"] or "OD")
+        d = str(r["compte_debit"] or "")
+        c = str(r["compte_credit"] or "")
+        if d:
+            out_rows.append({"entryNumber": num, "accountType": _classify_pme_account(d)[0], "debit": amt, "credit": 0.0})
+        if c:
+            out_rows.append({"entryNumber": num, "accountType": _classify_pme_account(c)[0], "debit": 0.0, "credit": amt})
+    return {
+        "entity": {"code": "TN01", "countryCode": "TN", "currencyCode": currency},
+        "rows": out_rows,
+    }
+
+@app.get("/api/bi/sales-invoices")
+def get_pme_bi_sales_invoices(from_: Optional[str] = None, to: Optional[str] = None, request: Request = None):
+    q_from = (request.query_params.get("from") if request else None) or from_ or "2026-01-01"
+    q_to = (request.query_params.get("to") if request else None) or to or "2026-12-31"
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    rows = db.execute(
+        "SELECT montant_ttc, statut FROM factures WHERE date_facture >= ? AND date_facture <= ?",
+        [q_from, q_to]
+    ).fetchall()
+    db.close()
+    return {
+        "rows": [
+            {
+                "totalAmount": round(float(r["montant_ttc"] or 0), 3),
+                "status": "PAID" if r["statut"] == "payée" else ("POSTED" if r["statut"] == "validée" else "DRAFT"),
+                "currencyCode": currency,
+                "functionalCurrencyCode": currency,
+            }
+            for r in rows
+        ]
+    }
+
+@app.get("/api/bi/purchase-invoices")
+def get_pme_bi_purchase_invoices(from_: Optional[str] = None, to: Optional[str] = None, request: Request = None):
+    q_from = (request.query_params.get("from") if request else None) or from_ or "2026-01-01"
+    q_to = (request.query_params.get("to") if request else None) or to or "2026-12-31"
+    db = get_db()
+    _, currency, _ = _load_pme_entity_info(db)
+    rows = db.execute(
+        "SELECT montant_ttc, statut FROM achats WHERE date_achat >= ? AND date_achat <= ?",
+        [q_from, q_to]
+    ).fetchall()
+    db.close()
+    return {
+        "rows": [
+            {
+                "totalAmount": round(float(r["montant_ttc"] or 0), 3),
+                "status": "PAID" if r["statut"] == "payé" else ("POSTED" if r["statut"] == "validé" else "DRAFT"),
+                "currencyCode": currency,
+                "functionalCurrencyCode": currency,
+            }
+            for r in rows
+        ]
+    }
+
+@app.get("/api/ai/operational-insights")
+def get_pme_operational_insights():
+    db = get_db()
+    low_stock = db.execute("SELECT COUNT(*) as n FROM articles WHERE actif=1 AND stock_actuel <= stock_min").fetchone()["n"]
+    monitored = db.execute("SELECT COUNT(*) as n FROM articles WHERE actif=1").fetchone()["n"]
+    draft_ach = db.execute("SELECT COUNT(*) as n FROM achats WHERE statut='brouillon'").fetchone()["n"]
+    db.close()
+    return {
+        "snapshotDate": datetime.now().strftime("%Y-%m-%d"),
+        "stock": {"lowStockItems": int(low_stock), "monitoredItems": int(monitored), "unmonitoredItems": 0, "invalidItems": 0},
+        "purchases": {"ordersAwaitingReview": int(draft_ach), "overdueApprovedOrders": 0, "approvedOrdersMissingExpectedDate": 0},
+        "production": {"draftOrders": 0},
+        "maintenance": {"overdueOpenOrders": 0, "openOrders": 0},
+        "quality": {"highSeverityOpenFindings": 0, "overdueOpenFindings": 0, "overdueActions": 0, "openFindingsMissingDueDate": 0, "openActionsMissingDueDate": 0},
+        "hr": {"pendingLeaveRequests": 0, "expiredEmployeeDocuments": 0, "documentsExpiringWithin30Days": 0, "documentsMissingValidityDate": 0},
+    }
+
+@app.get("/api/anomalies")
+def get_pme_anomalies():
+    return {"anomalies": [], "totalCount": 0, "criticalCount": 0}
+
 # ─── API IMMOBILISATIONS ──────────────────────────────────────────────────────
 @app.get("/api/immobilisations")
 def get_immobilisations():

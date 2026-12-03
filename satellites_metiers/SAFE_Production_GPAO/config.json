@@ -14,8 +14,7 @@
         "stocks",
         "maintenance",
         "quality",
-        "reportsExport",
-        "taxation"
+        "reportsExport"
     ],
     "default_module": "dashboard",
     "legislation": [

@@ -46,6 +46,7 @@ interface TaxationPanelProps {
   accessToken: string | null;
   entityId: string | null;
   currency: string;
+  allowedTeledeclarationTabs?: Array<'G50' | 'TEJ' | 'CNSS'>;
 }
 
 function isTaxDeclaration(value: unknown): value is TaxDeclaration {
@@ -103,7 +104,12 @@ function getWithholdingCategoryLabel(category: string): string {
   return category.replace(/_/g, ' ');
 }
 
-export default function TaxationPanel({ accessToken, entityId, currency }: TaxationPanelProps) {
+export default function TaxationPanel({
+  accessToken,
+  entityId,
+  currency,
+  allowedTeledeclarationTabs,
+}: TaxationPanelProps) {
   const language = useInterfaceLanguage();
   const text = (value: string) => translateBusinessText(language, value);
   const locale = getHtmlLanguage(language);
@@ -631,6 +637,7 @@ export default function TaxationPanel({ accessToken, entityId, currency }: Taxat
         entityId={entityId}
         period={period}
         refreshVersion={refreshVersion}
+        allowedTabs={allowedTeledeclarationTabs}
       />
       <TaxDeclarationWorkpaperPanel
         accessToken={accessToken}
