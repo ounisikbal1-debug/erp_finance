@@ -124,6 +124,18 @@ for (const [name, router] of Object.entries(moduleRouters)) {
   mountProtectedRouter(`/${name}`, router, roles, authentication);
 }
 
+// Garantir une réponse JSON (jamais <!DOCTYPE html>) pour toute route /api inconnue ou en erreur
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: `Route API introuvable : ${req.method} ${req.originalUrl}` });
+});
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (req.path.startsWith('/api')) {
+    const message = err instanceof Error ? err.message : 'Erreur interne du serveur API.';
+    return res.status(500).json({ error: message });
+  }
+  return next(err);
+});
+
 // Service de l'Interface Web SAFE ERP (Statique & SPA)
 const fs = require('node:fs');
 const path = require('path');

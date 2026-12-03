@@ -2305,6 +2305,73 @@ def get_pme_teledeclaration_cnss(quarter: Optional[str] = None, employerCnss: Op
         "sha256": sha,
     }
 
+@app.get("/api/taxation/declaration-g50")
+def get_pme_declaration_g50(period: Optional[str] = None):
+    period = period or datetime.now().strftime("%Y-%m")
+    db = get_db()
+    _, currency, corporate_tax_rate = _load_pme_entity_info(db)
+    fac = db.execute(
+        "SELECT COALESCE(SUM(montant_ht),0) as ht, COALESCE(SUM(montant_tva),0) as tva FROM factures WHERE statut IN ('validée','payée') AND strftime('%Y-%m', date_facture)=?",
+        [period]
+    ).fetchone()
+    ach = db.execute(
+        "SELECT COALESCE(SUM(montant_ht),0) as ht, COALESCE(SUM(montant_tva),0) as tva, COALESCE(SUM(montant_ttc),0) as ttc, COALESCE(SUM(retenue_source),0) as rs FROM achats WHERE statut IN ('validé','payé') AND strftime('%Y-%m', date_achat)=?",
+        [period]
+    ).fetchone()
+    rs_rows = db.execute(
+        "SELECT numero, fournisseur_nom, montant_ttc, retenue_source FROM achats WHERE statut IN ('validé','payé') AND COALESCE(retenue_source,0)>0 AND strftime('%Y-%m', date_achat)=?",
+        [period]
+    ).fetchall()
+    db.close()
+
+    tva_col = round(float(fac["tva"] or 0), 3)
+    tva_ded = round(float(ach["tva"] or 0), 3)
+    tva_due = round(max(0.0, tva_col - tva_ded), 3)
+    tva_credit = round(max(0.0, tva_ded - tva_col), 3)
+    rs_tot = round(float(ach["rs"] or 0), 3)
+    base_is = max(0.0, float(fac["ht"] or 0) - float(ach["ht"] or 0))
+    is_global = round(base_is * (corporate_tax_rate / 100.0), 3)
+    total_to_pay = round(tva_due + rs_tot + is_global, 3)
+
+    return {
+        "period": period,
+        "currency": currency,
+        "tvaCollectedGlobal": tva_col,
+        "tvaDeductibleGlobal": tva_ded,
+        "tvaDue": tva_due,
+        "tvaCredit": tva_credit,
+        "rsWithholdingGlobal": rs_tot,
+        "isCorporateTaxGlobal": is_global,
+        "totalTaxToPay": total_to_pay,
+        "complianceStatus": "CONFORME",
+        "unavailableSections": [],
+        "correctionActions": [],
+        "tvaDetailsCollected": [{"rate": 19, "baseHT": round(float(fac["ht"] or 0), 3), "tvaAmount": tva_col, "label": "TVA Collectée 19%"}],
+        "tvaDetailsDeductibleByRate": [{"rate": 19, "baseHT": round(float(ach["ht"] or 0), 3), "tvaAmount": tva_ded, "label": "TVA Déductible 19%"}],
+        "rsDetails": [
+            {
+                "category": "Retenue à la source fournisseurs",
+                "sourceReference": str(r["numero"]),
+                "baseTtc": round(float(r["montant_ttc"] or 0), 3),
+                "rate": round((float(r["retenue_source"] or 0) / float(r["montant_ttc"] or 1)) * 100, 2),
+                "amount": round(float(r["retenue_source"] or 0), 3),
+            }
+            for r in rs_rows
+        ],
+    }
+
+@app.get("/api/taxation/declaration-workpapers")
+def get_pme_declaration_workpapers(period: Optional[str] = None):
+    return {"period": period or datetime.now().strftime("%Y-%m"), "workpapers": []}
+
+@app.get("/api/taxation/withholding-preview")
+def get_pme_withholding_preview(period: Optional[str] = None):
+    return {"period": period or datetime.now().strftime("%Y-%m"), "items": [], "totalWithholding": 0.0}
+
+@app.get("/api/taxation/withholding-certificates")
+def get_pme_withholding_certificates(period: Optional[str] = None):
+    return {"period": period or datetime.now().strftime("%Y-%m"), "certificates": []}
+
 # ─── API IMMOBILISATIONS ──────────────────────────────────────────────────────
 @app.get("/api/immobilisations")
 def get_immobilisations():

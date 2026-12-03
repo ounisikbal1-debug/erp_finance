@@ -85,6 +85,10 @@ export default function GeneralBalancePanel({ accessToken, entityId }: GeneralBa
             signal: controller.signal,
           }),
         ]);
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json') && !contentType.includes('+json')) {
+          throw new Error(`Réponse non JSON reçue du serveur (${response.status}). Vérifiez que le backend API est démarré.`);
+        }
         const payload: unknown = await response.json();
         if (!response.ok) {
           const message = payload && typeof payload === 'object' && 'error' in payload

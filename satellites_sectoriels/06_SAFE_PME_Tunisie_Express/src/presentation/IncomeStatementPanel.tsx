@@ -183,6 +183,10 @@ async function fetchReportForPeriod(
     headers: { Authorization: `Bearer ${accessToken}` },
     signal,
   });
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json') && !contentType.includes('+json')) {
+    throw new Error(`Réponse non JSON reçue du serveur (${response.status}). Vérifiez que le backend API est démarré.`);
+  }
   const payload: unknown = await response.json();
   if (!response.ok) throw new Error(errorMessage(payload));
   if (!isIncomeStatementData(payload) || payload.periodStart !== periodStart || payload.periodEnd !== periodEnd) {
