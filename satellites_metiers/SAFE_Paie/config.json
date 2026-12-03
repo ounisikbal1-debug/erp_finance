@@ -8,12 +8,14 @@
     "version": "1.0.0",
     "accent": "#16A34A",
     "modules": [
+        "dashboard",
         "payrollEngine",
         "hrDeep",
         "hrWorkflows",
-        "reportsExport"
+        "reportsExport",
+        "taxation"
     ],
-    "default_module": "payrollEngine",
+    "default_module": "dashboard",
     "legislation": [
         "Loi de Finances : BarÃ¨me progressif lÃ©gal de l'IRPP Ã  8 tranches",
         "DÃ©ductions familiales lÃ©gales : 300 DT pour chef de famille, 100 DT par enfant Ã  charge (jusqu'Ã  4 enfants)",
@@ -53,4 +55,3 @@
     },
     "icon_image": "/icons/paie.png"
 }
-

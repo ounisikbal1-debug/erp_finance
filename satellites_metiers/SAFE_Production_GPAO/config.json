@@ -8,14 +8,16 @@
     "version": "1.0.0",
     "accent": "#D97706",
     "modules": [
+        "dashboard",
         "activities",
         "mrpPlanning",
         "stocks",
         "maintenance",
         "quality",
-        "reportsExport"
+        "reportsExport",
+        "taxation"
     ],
-    "default_module": "activities",
+    "default_module": "dashboard",
     "legislation": [
         "Normes Tunisiennes homologuÃ©es (INNORPI) relatives aux procÃ©dÃ©s industriels et Ã  la traÃ§abilitÃ© de production",
         "Norme Comptable Tunisienne NCT 04 : Ã‰valuation et valorisation des produits en cours et des produits finis",
@@ -50,4 +52,3 @@
     },
     "icon_image": "/icons/production.png"
 }
-

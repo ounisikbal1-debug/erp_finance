@@ -8,13 +8,15 @@
     "version": "1.0.0",
     "accent": "#6366F1",
     "modules": [
+        "dashboard",
         "hrDeep",
         "hrWorkflows",
         "hrTraining",
         "quality",
-        "reportsExport"
+        "reportsExport",
+        "taxation"
     ],
-    "default_module": "hrDeep",
+    "default_module": "dashboard",
     "legislation": [
         "Code du Travail Tunisien (Loi nÂ° 66-27 modifiÃ©e) rÃ©gissant les contrats et conditions de travail",
         "RÃ©glementation ANETI pour les contrats d'insertion professionnelle (CIVP / SIVP, CAIP, Contrat Karama)",
@@ -53,4 +55,3 @@
     },
     "icon_image": "/icons/rh.png"
 }
-

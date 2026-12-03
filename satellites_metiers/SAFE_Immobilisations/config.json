@@ -8,13 +8,15 @@
     "version": "1.0.0",
     "accent": "#7C3AED",
     "modules": [
+        "dashboard",
         "assetsManagement",
         "generalBalance",
         "generalLedger",
         "financialStatements",
-        "reportsExport"
+        "reportsExport",
+        "taxation"
     ],
-    "default_module": "assetsManagement",
+    "default_module": "dashboard",
     "legislation": [
         "Norme Comptable Tunisienne NCT 05 relative aux immobilisations corporelles",
         "BarÃ¨mes des taux d'amortissement fiscalement admis par la Direction GÃ©nÃ©rale des ImpÃ´ts (DGI tunisienne)",
@@ -49,4 +51,3 @@
     },
     "icon_image": "/icons/immobilisations.png"
 }
-

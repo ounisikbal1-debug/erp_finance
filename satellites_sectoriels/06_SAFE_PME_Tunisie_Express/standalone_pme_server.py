@@ -1994,6 +1994,317 @@ def get_fiscalite(annee: Optional[int] = None):
         "total_fiscal": round(is_du + tcl + timbres + max(0, tva_col - tva_ded), 3),
     }
 
+# ─── API TÉLÉDÉCLARATIONS TUNISIENNES (G50 JIBAYA / TEJ RS / CNSS DS) ─────────
+def _pme_due_date_next_month(period: str, declarant_type: str = "PM") -> str:
+    try:
+        y, m = [int(x) for x in period.split("-")[:2]]
+    except Exception:
+        now = datetime.now()
+        y, m = now.year, now.month
+    nm = m + 1 if m < 12 else 1
+    ny = y if m < 12 else y + 1
+    day = 28 if declarant_type == "PM" else 15
+    return f"{ny:04d}-{nm:02d}-{day:02d}"
+
+@app.get("/api/taxation/teledeclarations/g50")
+def get_pme_teledeclaration_g50(
+    period: Optional[str] = None,
+    declarantType: str = "PM",
+    tfpRate: float = 0.01,
+):
+    period = period or datetime.now().strftime("%Y-%m")
+    try:
+        y, m = [int(x) for x in period.split("-")[:2]]
+    except Exception:
+        now = datetime.now()
+        y, m = now.year, now.month
+        period = f"{y:04d}-{m:02d}"
+
+    db = get_db()
+    settings_row = db.execute("SELECT societe_nom, societe_matricule, tcl_taux FROM settings WHERE id=1").fetchone()
+    entity_name = settings_row["societe_nom"] if settings_row and settings_row["societe_nom"] else "Safe Tunisie Industries SARL"
+    mf_raw = settings_row["societe_matricule"] if settings_row and settings_row["societe_matricule"] else "1234567/A/M/000"
+    mf_norm = "".join(ch for ch in mf_raw.upper() if ch.isalnum())
+    tcl_rate = float(settings_row["tcl_taux"]) / 100.0 if settings_row and settings_row["tcl_taux"] is not None else 0.002
+
+    fac = db.execute(
+        "SELECT COALESCE(SUM(montant_tva),0) as tva, COALESCE(SUM(montant_ttc),0) as ttc, COALESCE(SUM(timbre),0) as timb FROM factures WHERE statut IN ('validée','payée') AND strftime('%Y-%m', date_facture)=?",
+        [period]
+    ).fetchone()
+    ach = db.execute(
+        "SELECT COALESCE(SUM(montant_tva),0) as tva, COALESCE(SUM(retenue_source),0) as rs FROM achats WHERE statut IN ('validé','payé') AND strftime('%Y-%m', date_achat)=?",
+        [period]
+    ).fetchone()
+    paie = db.execute(
+        "SELECT COALESCE(SUM(brut_imposable),0) as brut, COALESCE(SUM(irpp),0) as irpp, COALESCE(SUM(css),0) as css, COALESCE(SUM(tfp),0) as tfp, COALESCE(SUM(foprolos),0) as fop FROM bulletins_paie WHERE annee=? AND mois=?",
+        [y, m]
+    ).fetchone()
+    db.close()
+
+    tva_col_m = round(float(fac["tva"] or 0) * 1000)
+    tva_ded_m = round(float(ach["tva"] or 0) * 1000)
+    tva_due_m = max(0, tva_col_m - tva_ded_m)
+    tva_credit_m = max(0, tva_ded_m - tva_col_m)
+    rs_m = round(float(ach["rs"] or 0) * 1000)
+    irpp_m = round(float(paie["irpp"] or 0) * 1000)
+    css_m = round(float(paie["css"] or 0) * 1000)
+    brut_m = round(float(paie["brut"] or 0) * 1000)
+    tfp_m = round(float(paie["tfp"] or 0) * 1000) or round(brut_m * tfpRate)
+    fop_m = round(float(paie["fop"] or 0) * 1000) or round(brut_m * 0.01)
+    tcl_m = round(float(fac["ttc"] or 0) * 1000 * tcl_rate)
+    timbre_m = round(float(fac["timb"] or 0) * 1000)
+    total_m = tva_due_m + rs_m + irpp_m + css_m + tfp_m + fop_m + tcl_m + timbre_m
+    due_date = _pme_due_date_next_month(period, declarantType)
+
+    issues = []
+    if len(mf_norm) < 7:
+        issues.append({"code": "MF_INVALID", "severity": "BLOCKING", "message": "Matricule fiscal invalide ou manquant."})
+    if brut_m == 0:
+        issues.append({"code": "NO_PAYROLL", "severity": "WARNING", "message": f"Aucun bulletin de paie enregistré pour {period}."})
+
+    xml_content = (
+        f'<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<DeclarationG50 regime="DGI_JIBAYA_G50" periode="{period}" typeDeclarant="{declarantType}">\n'
+        f'  <Contribuable><MatriculeFiscal>{mf_norm}</MatriculeFiscal><RaisonSociale>{entity_name}</RaisonSociale></Contribuable>\n'
+        f'  <Echeance>{due_date}</Echeance>\n'
+        f'  <TVA collecteeMillimes="{tva_col_m}" deductibleMillimes="{tva_ded_m}" dueMillimes="{tva_due_m}" creditMillimes="{tva_credit_m}" />\n'
+        f'  <RetenueSource montantsMillimes="{rs_m}" />\n'
+        f'  <Salaires irppMillimes="{irpp_m}" cssMillimes="{css_m}" tfpMillimes="{tfp_m}" foprolosMillimes="{fop_m}" />\n'
+        f'  <TCL montantsMillimes="{tcl_m}" /><DroitTimbre montantsMillimes="{timbre_m}" />\n'
+        f'  <TotalAPayer millimes="{total_m}" tnd="{total_m / 1000:.3f}" />\n'
+        f'</DeclarationG50>\n'
+    )
+    sha = hashlib.sha256(xml_content.encode("utf-8")).hexdigest()
+    return {
+        "regime": "DGI_JIBAYA_G50",
+        "period": period,
+        "declarantType": "PP" if declarantType == "PP" else "PM",
+        "dueDate": due_date,
+        "entityName": entity_name,
+        "fiscalIdNormalized": mf_norm,
+        "readyForSubmission": not any(i["severity"] == "BLOCKING" for i in issues),
+        "issues": issues,
+        "summary": {
+            "tvaCollectedMillimes": tva_col_m,
+            "tvaDeductibleMillimes": tva_ded_m,
+            "tvaDueMillimes": tva_due_m,
+            "tvaCreditMillimes": tva_credit_m,
+            "rsWithholdingMillimes": rs_m,
+            "irppSalariesMillimes": irpp_m,
+            "cssSalariesMillimes": css_m,
+            "tfpMillimes": tfp_m,
+            "foprolosMillimes": fop_m,
+            "tclMillimes": tcl_m,
+            "stampDutyMillimes": timbre_m,
+            "totalPayableMillimes": total_m,
+            "totalPayableTnd": round(total_m / 1000, 3),
+        },
+        "xmlContent": xml_content,
+        "fileName": f"G50_{mf_norm}_{period}.xml",
+        "sha256": sha,
+    }
+
+@app.get("/api/taxation/teledeclarations/tej")
+def get_pme_teledeclaration_tej(period: Optional[str] = None):
+    period = period or datetime.now().strftime("%Y-%m")
+    db = get_db()
+    settings_row = db.execute("SELECT societe_nom, societe_matricule FROM settings WHERE id=1").fetchone()
+    entity_name = settings_row["societe_nom"] if settings_row and settings_row["societe_nom"] else "Safe Tunisie Industries SARL"
+    mf_raw = settings_row["societe_matricule"] if settings_row and settings_row["societe_matricule"] else "1234567/A/M/000"
+    mf_norm = "".join(ch for ch in mf_raw.upper() if ch.isalnum())
+
+    rows = db.execute(
+        """SELECT a.numero, a.fournisseur_nom, a.montant_ttc, a.retenue_source, t.matricule_fiscal
+           FROM achats a LEFT JOIN tiers t ON a.fournisseur_id = t.id
+           WHERE a.statut IN ('validé','payé') AND COALESCE(a.retenue_source, 0) > 0
+             AND strftime('%Y-%m', a.date_achat)=?
+           ORDER BY a.date_achat""",
+        [period]
+    ).fetchall()
+    db.close()
+
+    ops = []
+    tot_gross = 0
+    tot_rs = 0
+    for idx, r in enumerate(rows, start=1):
+        ttc = float(r["montant_ttc"] or 0)
+        rs = float(r["retenue_source"] or 0)
+        rate = round((rs / ttc) * 100, 2) if ttc > 0 else 1.5
+        net = round(ttc - rs, 3)
+        tot_gross += round(ttc * 1000)
+        tot_rs += round(rs * 1000)
+        ops.append({
+            "certificateNumber": f"RS-{period.replace('-', '')}-{idx:03d}",
+            "beneficiaryName": str(r["fournisseur_nom"] or "Fournisseur"),
+            "beneficiaryFiscalId": r["matricule_fiscal"] or None,
+            "category": "Marchés / Services >= 1 000 TND",
+            "grossAmountTtc": round(ttc, 3),
+            "withholdingRate": rate,
+            "withholdingAmount": round(rs, 3),
+            "netPayable": net,
+            "sourceReference": str(r["numero"]),
+        })
+
+    due_date = _pme_due_date_next_month(period, "PM")
+    issues = []
+    if not ops:
+        issues.append({"code": "NO_RS_CERT", "severity": "WARNING", "message": f"Aucune retenue à la source enregistrée sur {period}."})
+
+    ops_xml = "".join(
+        f'    <Operation certificat="{o["certificateNumber"]}" ref="{o["sourceReference"]}" beneficiaire="{o["beneficiaryName"]}" '
+        f'brutTtc="{o["grossAmountTtc"]:.3f}" taux="{o["withholdingRate"]:.2f}" retenue="{o["withholdingAmount"]:.3f}" net="{o["netPayable"]:.3f}" />\n'
+        for o in ops
+    )
+    xml_content = (
+        f'<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<DeclarationTEJ regime="DGI_TEJ_RS" periode="{period}">\n'
+        f'  <Declarant matriculeFiscal="{mf_norm}" raisonSociale="{entity_name}" />\n'
+        f'  <Echeance>{due_date}</Echeance>\n'
+        f'  <Operations nombre="{len(ops)}">\n{ops_xml}  </Operations>\n'
+        f'</DeclarationTEJ>\n'
+    )
+    sha = hashlib.sha256(xml_content.encode("utf-8")).hexdigest()
+    return {
+        "regime": "DGI_TEJ_RS",
+        "period": period,
+        "dueDate": due_date,
+        "entityName": entity_name,
+        "fiscalIdNormalized": mf_norm,
+        "readyForSubmission": True,
+        "issues": issues,
+        "certificateCount": len(ops),
+        "totalGrossTtcMillimes": tot_gross,
+        "totalWithholdingMillimes": tot_rs,
+        "totalNetPayableMillimes": max(0, tot_gross - tot_rs),
+        "operations": ops,
+        "xmlContent": xml_content,
+        "fileName": f"TEJ_RS_{mf_norm}_{period}.xml",
+        "sha256": sha,
+    }
+
+@app.get("/api/taxation/teledeclarations/cnss")
+def get_pme_teledeclaration_cnss(quarter: Optional[str] = None, employerCnss: Optional[str] = None):
+    now = datetime.now()
+    if not quarter or "-T" not in quarter:
+        q_num = (now.month - 1) // 3 + 1
+        quarter = f"{now.year}-T{q_num}"
+    try:
+        y_str, t_str = quarter.split("-T")
+        y = int(y_str)
+        q_num = max(1, min(4, int(t_str)))
+    except Exception:
+        y = now.year
+        q_num = (now.month - 1) // 3 + 1
+    m1 = (q_num - 1) * 3 + 1
+    months_int = [m1, m1 + 1, m1 + 2]
+    months_str = [f"{y:04d}-{m:02d}" for m in months_int]
+    due_m = m1 + 3
+    due_y = y if due_m <= 12 else y + 1
+    if due_m > 12:
+        due_m -= 12
+    due_date = f"{due_y:04d}-{due_m:02d}-15"
+
+    db = get_db()
+    settings_row = db.execute("SELECT societe_nom, cnss_salarial, cnss_patronal FROM settings WHERE id=1").fetchone()
+    entity_name = settings_row["societe_nom"] if settings_row and settings_row["societe_nom"] else "Safe Tunisie Industries SARL"
+    emp_cnss_norm = "".join(ch for ch in (employerCnss or "00123456-78").upper() if ch.isalnum() or ch == "-")
+
+    salaries_rows = db.execute("SELECT id, nom, prenom, cin, matricule FROM salaries WHERE actif=1 ORDER BY nom, prenom").fetchall()
+    bulletins = db.execute(
+        "SELECT salarie_id, mois, brut_imposable, cnss_salarial, cnss_patronal FROM bulletins_paie WHERE annee=? AND mois IN (?, ?, ?)",
+        [y, months_int[0], months_int[1], months_int[2]]
+    ).fetchall()
+    db.close()
+
+    by_emp = {}
+    for b in bulletins:
+        sid = str(b["salarie_id"])
+        rec = by_emp.setdefault(sid, {"m": {months_int[0]: 0.0, months_int[1]: 0.0, months_int[2]: 0.0}, "emp": 0.0, "pat": 0.0})
+        rec["m"][int(b["mois"])] += float(b["brut_imposable"] or 0)
+        rec["emp"] += float(b["cnss_salarial"] or 0)
+        rec["pat"] += float(b["cnss_patronal"] or 0)
+
+    rows_out = []
+    tot_gross_m = 0
+    tot_emp_m = 0
+    tot_pat_m = 0
+    tot_at_m = 0
+    for s in salaries_rows:
+        sid = str(s["id"])
+        rec = by_emp.get(sid)
+        if not rec:
+            continue
+        g1 = round(rec["m"][months_int[0]], 3)
+        g2 = round(rec["m"][months_int[1]], 3)
+        g3 = round(rec["m"][months_int[2]], 3)
+        gt = round(g1 + g2 + g3, 3)
+        ec = round(rec["emp"], 3)
+        pc = round(rec["pat"], 3)
+        at = round(gt * 0.005, 3)
+        tot_gross_m += round(gt * 1000)
+        tot_emp_m += round(ec * 1000)
+        tot_pat_m += round(pc * 1000)
+        tot_at_m += round(at * 1000)
+        rows_out.append({
+            "fullName": f"{s['nom']} {s['prenom']}".strip(),
+            "cin": s["cin"] or None,
+            "cnssNumber": s["matricule"] or None,
+            "month1Gross": g1,
+            "month2Gross": g2,
+            "month3Gross": g3,
+            "quarterTotalGross": gt,
+            "employeeCnss": ec,
+            "employerCnss": pc,
+            "workAccident": at,
+        })
+
+    tot_due_m = tot_emp_m + tot_pat_m + tot_at_m
+    issues = []
+    if not rows_out:
+        issues.append({"code": "NO_CNSS_DATA", "severity": "WARNING", "message": f"Aucun bulletin de paie trouvé pour le trimestre {quarter}."})
+
+    txt_lines = [f"DS;{emp_cnss_norm};{quarter};{entity_name}"]
+    for r in rows_out:
+        txt_lines.append(f"{r['cnssNumber'] or ''};{r['cin'] or ''};{r['fullName']};{r['month1Gross']:.3f};{r['month2Gross']:.3f};{r['month3Gross']:.3f};{r['quarterTotalGross']:.3f}")
+    txt_content = "\n".join(txt_lines) + "\n"
+
+    rows_xml = "".join(
+        f'    <Salarie nom="{r["fullName"]}" cin="{r["cin"] or ""}" cnss="{r["cnssNumber"] or ""}" '
+        f'm1="{r["month1Gross"]:.3f}" m2="{r["month2Gross"]:.3f}" m3="{r["month3Gross"]:.3f}" total="{r["quarterTotalGross"]:.3f}" />\n'
+        for r in rows_out
+    )
+    xml_content = (
+        f'<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<DeclarationCNSS regime="CNSS_DS_TRIMESTRIELLE" trimestre="{quarter}">\n'
+        f'  <Employeur numeroCNSS="{emp_cnss_norm}" raisonSociale="{entity_name}" />\n'
+        f'  <Echeance>{due_date}</Echeance>\n'
+        f'  <Salaries nombre="{len(rows_out)}">\n{rows_xml}  </Salaries>\n'
+        f'</DeclarationCNSS>\n'
+    )
+    sha = hashlib.sha256(xml_content.encode("utf-8")).hexdigest()
+    return {
+        "regime": "CNSS_DS_TRIMESTRIELLE",
+        "quarter": quarter,
+        "months": months_str,
+        "dueDate": due_date,
+        "entityName": entity_name,
+        "employerCnssNormalized": emp_cnss_norm,
+        "readyForSubmission": True,
+        "issues": issues,
+        "employeeCount": len(rows_out),
+        "totalGrossQuarterMillimes": tot_gross_m,
+        "totalEmployeeCnssMillimes": tot_emp_m,
+        "totalEmployerCnssMillimes": tot_pat_m,
+        "totalWorkAccidentMillimes": tot_at_m,
+        "totalCnssDueMillimes": tot_due_m,
+        "rows": rows_out,
+        "txtContent": txt_content,
+        "xmlContent": xml_content,
+        "txtFileName": f"CNSS_DS_{emp_cnss_norm}_{quarter}.txt",
+        "xmlFileName": f"CNSS_DS_{emp_cnss_norm}_{quarter}.xml",
+        "sha256": sha,
+    }
+
 # ─── API IMMOBILISATIONS ──────────────────────────────────────────────────────
 @app.get("/api/immobilisations")
 def get_immobilisations():

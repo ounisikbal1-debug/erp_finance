@@ -125,7 +125,8 @@
 
   <!-- NAVIGATION -->
   <nav class="nav-tabs">
-    <button class="tab-btn active" onclick="switchTab('of')">⚙️ Ordres de Fabrication (OF)</button>
+    <button class="tab-btn active" onclick="switchTab('dashboard')">📊 Tableau de bord</button>
+        <button class="tab-btn" onclick="switchTab('of')">⚙️ Ordres de Fabrication (OF)</button>
     <button class="tab-btn" onclick="switchTab('matieres')">🔩 Stocks Matières Premières (Composants)</button>
     <button class="tab-btn" onclick="switchTab('produits')">📦 Stocks Produits Finis (Dépôt Usine)</button>
     <button class="tab-btn" onclick="switchTab('depots')">🏬 Dépôts Usine & Magasins</button>
@@ -156,7 +157,38 @@
     <!-- ========================================================================= -->
     <!-- ONGLET 1 : ORDRES DE FABRICATION -->
     <!-- ========================================================================= -->
-    <div id="tab-of" class="tab-pane active">
+    
+<div id="tab-dashboard" class="tab-pane active">
+  <div class="card" style="padding:20px;margin-bottom:16px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+      <div>
+        <h2 style="margin:0;font-size:1.25rem;color:#0f172a;">📊 Tableau de Bord — Industrie & Production</h2>
+        <p id="dash-summary-note" style="margin:4px 0 0;color:#64748b;font-size:0.9rem;">Chargement des indicateurs en temps réel...</p>
+      </div>
+      <button class="btn-sm btn-primary" onclick="loadSectorielDashboard()">🔄 Actualiser le tableau de bord</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+      <div style="padding:16px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;">
+        <div id="dash-kpi-1-label" style="font-size:0.8rem;font-weight:700;color:#1e40af;text-transform:uppercase;">Indicateur 1</div>
+        <div id="dash-kpi-1-val" style="font-size:1.4rem;font-weight:800;color:#0f172a;margin-top:6px;">—</div>
+      </div>
+      <div style="padding:16px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;">
+        <div id="dash-kpi-2-label" style="font-size:0.8rem;font-weight:700;color:#065f46;text-transform:uppercase;">Indicateur 2</div>
+        <div id="dash-kpi-2-val" style="font-size:1.4rem;font-weight:800;color:#0f172a;margin-top:6px;">—</div>
+      </div>
+      <div style="padding:16px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;">
+        <div id="dash-kpi-3-label" style="font-size:0.8rem;font-weight:700;color:#92400e;text-transform:uppercase;">Indicateur 3</div>
+        <div id="dash-kpi-3-val" style="font-size:1.4rem;font-weight:800;color:#0f172a;margin-top:6px;">—</div>
+      </div>
+      <div style="padding:16px;border-radius:10px;background:#f5f3ff;border:1px solid #ddd6fe;">
+        <div id="dash-kpi-4-label" style="font-size:0.8rem;font-weight:700;color:#5b21b6;text-transform:uppercase;">Indicateur 4</div>
+        <div id="dash-kpi-4-val" style="font-size:1.4rem;font-weight:800;color:#0f172a;margin-top:6px;">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-of" class="tab-pane">
       <div class="card">
         <div class="card-title">
           <span>➕ Lancer un Ordre de Fabrication (Consommation MP & Entrée PF)</span>
@@ -591,7 +623,36 @@
       }
     }
 
-    function switchTab(tabId) {
+    
+async function loadSectorielDashboard() {
+  try {
+    const hdr = typeof authHeaders === 'function' ? authHeaders() : {};
+    const [ofs, mats, prods, deps] = await Promise.all([
+      fetch('/api/ordres-fabrication', { headers: hdr }).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('/api/matieres-premieres', { headers: hdr }).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('/api/produits-finis', { headers: hdr }).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch('/api/depots', { headers: hdr }).then(r => r.ok ? r.json() : []).catch(() => []),
+    ]);
+    const ofList = Array.isArray(ofs) ? ofs : (ofs.items || []);
+    const mList = Array.isArray(mats) ? mats : (mats.items || []);
+    const pList = Array.isArray(prods) ? prods : (prods.items || []);
+    const dList = Array.isArray(deps) ? deps : (deps.items || []);
+    const ofEnCours = ofList.filter(o => String(o.statut || '').toLowerCase().includes('cours')).length;
+    document.getElementById('dash-kpi-1-label').textContent = 'Ordres de Fabrication';
+    document.getElementById('dash-kpi-1-val').textContent = String(ofList.length) + ' (' + ofEnCours + ' en cours)';
+    document.getElementById('dash-kpi-2-label').textContent = 'Matières Premières';
+    document.getElementById('dash-kpi-2-val').textContent = String(mList.length);
+    document.getElementById('dash-kpi-3-label').textContent = 'Produits Finis';
+    document.getElementById('dash-kpi-3-val').textContent = String(pList.length);
+    document.getElementById('dash-kpi-4-label').textContent = 'Dépôts & Magasins';
+    document.getElementById('dash-kpi-4-val').textContent = String(dList.length);
+    document.getElementById('dash-summary-note').textContent = 'Synthèse atelier : ' + ofList.length + ' OF, ' + mList.length + ' références matières premières et ' + pList.length + ' produits finis.';
+  } catch (e) { console.error(e); }
+}
+window.addEventListener('DOMContentLoaded', () => { setTimeout(loadSectorielDashboard, 600); });
+
+function switchTab(tabId) {
+  if (tabId === 'dashboard' && typeof loadSectorielDashboard === 'function') { loadSectorielDashboard(); }
       const adminTabs = ['reset', 'users', 'fiscal', 'societe', 'admin', 'reset-admin', 'users-admin', 'fiscal-admin'];
       if (adminTabs.includes(tabId)) {
         if (!appData.user || appData.user.role !== 'ADMIN') {

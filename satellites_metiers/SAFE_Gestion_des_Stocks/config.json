@@ -8,13 +8,15 @@
     "version": "1.0.0",
     "accent": "#0D9488",
     "modules": [
+        "dashboard",
         "stocks",
         "mrpPlanning",
         "customsRegimes",
         "purchases",
-        "reportsExport"
+        "reportsExport",
+        "taxation"
     ],
-    "default_module": "stocks",
+    "default_module": "dashboard",
     "legislation": [
         "Norme Comptable Tunisienne NCT 04 : Ã‰valuation des stocks au CoÃ»t Moyen Unitaire PondÃ©rÃ© (PUMP / CMP)",
         "Code des Douanes Tunisien : RÃ©gimes suspensifs d'Admission Temporaire (AT) et d'AmÃ©lioration Active (ACT)",
@@ -52,4 +54,3 @@
     },
     "icon_image": "/icons/stocks.png"
 }
-

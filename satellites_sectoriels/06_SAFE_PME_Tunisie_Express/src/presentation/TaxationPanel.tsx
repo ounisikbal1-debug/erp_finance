@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { exportToCSV, exportToExcel, exportToPDF, exportToPowerPoint, type ExportColumn } from './exportUtils';
 import TaxDeclarationWorkpaperPanel from './TaxDeclarationWorkpaperPanel';
+import TeledeclarationPanel from './TeledeclarationPanel';
 import WithholdingPreviewPanel from './WithholdingPreviewPanel';
 import {
   getHtmlLanguage,
@@ -644,6 +645,12 @@ export default function TaxationPanel({ accessToken, entityId, currency }: Taxat
           )}
         </>
       )}
+      <TeledeclarationPanel
+        accessToken={accessToken}
+        entityId={entityId}
+        period={period}
+        refreshVersion={refreshVersion}
+      />
       <TaxDeclarationWorkpaperPanel
         accessToken={accessToken}
         entityId={entityId}

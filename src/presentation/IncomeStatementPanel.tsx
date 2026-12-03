@@ -6,7 +6,7 @@ import {
   getPriorYearPeriod,
   type FinancialBudgetMonth,
 } from './financial-report-comparison';
-import { exportToCSV, exportToPDF, exportToPowerPoint } from './exportUtils';
+import { exportToCSV, exportToExcel, exportToPDF, exportToPowerPoint } from './exportUtils';
 import { buildIncomeStatementLines } from './income-statement-layout';
 import { buildCashFlowLines, buildDetailedBalanceLines, buildEquityChangesLines, buildFinancialPositionLines, isFinancialPositionSummary, type FinancialPositionSummary } from './financial-position';
 import { translateBusinessText, useInterfaceLanguage } from './localization';
@@ -701,11 +701,21 @@ export default function IncomeStatementPanel({
             type="button"
             disabled={!data || loading}
             onClick={() => {
+              if (exportMeta) void exportToExcel('Compte_Resultat_SIG', exportColumns, exportRows, exportMeta);
+            }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#15803D', color: '#FFFFFF', border: 0, borderRadius: 8, padding: '6px 14px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+          >
+            <span>↓ Exporter Excel</span>
+          </button>
+          <button
+            type="button"
+            disabled={!data || loading}
+            onClick={() => {
               if (exportMeta) exportToPDF('Compte_Resultat_SIG', exportColumns, exportRows, exportMeta);
             }}
             style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#2563EB', color: '#FFFFFF', border: 0, borderRadius: 8, padding: '6px 14px', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
           >
-            <span>↓ Exporter PDF/Excel</span>
+            <span>↓ Exporter PDF</span>
           </button>
         </div>
       </div>
@@ -892,6 +902,11 @@ export default function IncomeStatementPanel({
           </button>
           <button type="button" disabled={!data || loading} onClick={() => void exportWorkbook()}>
             Créer le classeur Excel consultatif (.xlsx)
+          </button>
+          <button type="button" disabled={!data || loading} onClick={() => {
+            if (exportMeta) void exportToExcel('SAFE_Compte_Resultat', exportColumns, exportRows, exportMeta);
+          }}>
+            Exporter Excel (.xlsx)
           </button>
           <button type="button" disabled={!data || loading} onClick={() => {
             if (exportMeta) exportToCSV('SAFE_Compte_Resultat', exportColumns, exportRows, exportMeta);
