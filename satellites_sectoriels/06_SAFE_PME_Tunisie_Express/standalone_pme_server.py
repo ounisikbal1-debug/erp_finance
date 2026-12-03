@@ -2810,6 +2810,210 @@ def get_pme_operational_insights():
 def get_pme_anomalies():
     return {"anomalies": [], "totalCount": 0, "criticalCount": 0}
 
+# ─── API BUDGET & FORECAST PME ────────────────────────────────────────────────
+def _ensure_pme_budget_table(db):
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS budget_lines (
+            id TEXT PRIMARY KEY,
+            period TEXT NOT NULL,
+            account_code TEXT NOT NULL,
+            amount REAL NOT NULL,
+            status TEXT DEFAULT 'APPROVED',
+            revision_number INTEGER DEFAULT 1,
+            supersedes_line_id TEXT,
+            revision_reason TEXT,
+            created_by_user_id TEXT DEFAULT 'usr-admin',
+            created_by TEXT DEFAULT 'admin',
+            approved_by_user_id TEXT DEFAULT 'usr-admin',
+            approved_by TEXT DEFAULT 'Directeur Financier',
+            created_at TEXT,
+            approved_at TEXT
+        )
+    """)
+
+@app.get("/api/budget/data")
+def get_pme_budget_data(period: Optional[str] = None):
+    period = period or datetime.now().strftime("%Y-%m")
+    db = get_db()
+    _ensure_pme_budget_table(db)
+    company_name, currency, _ = _load_pme_entity_info(db)
+
+    comptes = db.execute("SELECT numero, intitule, type_compte FROM comptes ORDER BY numero").fetchall()
+    accounts_out = []
+    acc_meta = {}
+    for c in comptes:
+        code = str(c["numero"])
+        t, _ = _classify_pme_account(code, c["type_compte"])
+        if t in ("Expense", "Revenue"):
+            accounts_out.append({"code": code, "description": str(c["intitule"]), "type": t})
+            acc_meta[code] = (str(c["intitule"]), t)
+
+    ecritures = db.execute(
+        "SELECT compte_debit, compte_credit, COALESCE(montant, 0) as montant FROM ecritures WHERE strftime('%Y-%m', date_ecriture)=?",
+        [period]
+    ).fetchall()
+    actual_map = {}
+    for r in ecritures:
+        amt = float(r["montant"] or 0)
+        d = str(r["compte_debit"] or "").strip()
+        c = str(r["compte_credit"] or "").strip()
+        if d.startswith("6"):
+            actual_map[d] = actual_map.get(d, 0.0) + amt
+            if d not in acc_meta:
+                acc_meta[d] = (f"Compte {d}", "Expense")
+                accounts_out.append({"code": d, "description": f"Compte {d}", "type": "Expense"})
+        if c.startswith("7"):
+            actual_map[c] = actual_map.get(c, 0.0) + amt
+            if c not in acc_meta:
+                acc_meta[c] = (f"Compte {c}", "Revenue")
+                accounts_out.append({"code": c, "description": f"Compte {c}", "type": "Revenue"})
+
+    stored_lines = db.execute("SELECT * FROM budget_lines WHERE period=? ORDER BY account_code, revision_number", [period]).fetchall()
+    if not stored_lines:
+        now_iso = datetime.utcnow().isoformat() + "Z"
+        defaults = [
+            ("607", 28000.0),
+            ("641", 12000.0),
+            ("613", 3500.0),
+            ("707", 48000.0),
+        ]
+        for code, default_amt in defaults:
+            if code in acc_meta:
+                lid = f"bdg-{period}-{code}"
+                amt_val = round(max(default_amt, actual_map.get(code, 0.0) * 1.08), 3)
+                db.execute(
+                    """INSERT OR IGNORE INTO budget_lines
+                       (id, period, account_code, amount, status, revision_number, created_at, approved_at)
+                       VALUES (?, ?, ?, ?, 'APPROVED', 1, ?, ?)""",
+                    [lid, period, code, amt_val, now_iso, now_iso]
+                )
+        db.commit()
+        stored_lines = db.execute("SELECT * FROM budget_lines WHERE period=? ORDER BY account_code, revision_number", [period]).fetchall()
+    db.close()
+
+    lines_out = []
+    exp_budget = 0.0
+    exp_actual = 0.0
+    rev_budget = 0.0
+    rev_actual = 0.0
+
+    for r in stored_lines:
+        code = str(r["account_code"])
+        desc, acc_type = acc_meta.get(code, (f"Compte {code}", "Expense" if code.startswith("6") else "Revenue"))
+        bdg = round(float(r["amount"] or 0), 3)
+        act = round(float(actual_map.get(code, 0.0)), 3)
+        var = round(bdg - act, 3) if acc_type == "Expense" else round(act - bdg, 3)
+        var_pct = round((var / bdg) * 100.0, 2) if bdg > 0 else 0.0
+        if acc_type == "Expense":
+            exp_budget += bdg
+            exp_actual += act
+        else:
+            rev_budget += bdg
+            rev_actual += act
+        lines_out.append({
+            "id": str(r["id"]),
+            "accountCode": code,
+            "description": desc,
+            "accountType": acc_type,
+            "amount": bdg,
+            "actual": act,
+            "variance": var,
+            "variancePercent": var_pct,
+            "status": str(r["status"] or "APPROVED"),
+            "revisionNumber": int(r["revision_number"] or 1),
+            "supersedesLineId": r["supersedes_line_id"],
+            "revisionReason": r["revision_reason"],
+            "createdByUserId": str(r["created_by_user_id"] or "usr-admin"),
+            "createdBy": str(r["created_by"] or "admin"),
+            "approvedByUserId": r["approved_by_user_id"],
+            "approvedBy": r["approved_by"],
+            "createdAt": str(r["created_at"] or datetime.utcnow().isoformat() + "Z"),
+            "approvedAt": r["approved_at"],
+        })
+
+    return {
+        "entity": {"name": company_name, "countryCode": "TN", "currencyCode": currency},
+        "period": period,
+        "accounts": sorted(accounts_out, key=lambda x: x["code"]),
+        "lines": lines_out,
+        "totals": {
+            "expenseBudget": round(exp_budget, 3),
+            "expenseActual": round(exp_actual, 3),
+            "expenseVariance": round(exp_budget - exp_actual, 3),
+            "revenueBudget": round(rev_budget, 3),
+            "revenueActual": round(rev_actual, 3),
+            "revenueVariance": round(rev_actual - rev_budget, 3),
+        },
+        "diagnostics": {
+            "postedJournalLineCount": len(ecritures),
+            "unclassifiedJournalLineCount": 0,
+            "unclassifiedAccountCodes": [],
+            "invalidJournalLineCount": 0,
+        },
+    }
+
+@app.post("/api/budget/lines")
+async def create_pme_budget_line(req: Request):
+    body = await req.json()
+    period = str(body.get("period") or datetime.now().strftime("%Y-%m"))
+    code = str(body.get("accountCode") or "607")
+    amt = round(float(body.get("amount") or 0), 3)
+    now_iso = datetime.utcnow().isoformat() + "Z"
+    lid = f"bdg-{uuid.uuid4().hex[:8]}"
+    db = get_db()
+    _ensure_pme_budget_table(db)
+    db.execute(
+        "INSERT INTO budget_lines (id, period, account_code, amount, status, revision_number, created_at) VALUES (?, ?, ?, ?, 'DRAFT', 1, ?)",
+        [lid, period, code, amt, now_iso]
+    )
+    db.commit()
+    db.close()
+    return {"id": lid, "status": "DRAFT"}
+
+@app.post("/api/budget/lines/{line_id}/approve")
+def approve_pme_budget_line(line_id: str):
+    now_iso = datetime.utcnow().isoformat() + "Z"
+    db = get_db()
+    _ensure_pme_budget_table(db)
+    db.execute("UPDATE budget_lines SET status='APPROVED', approved_by='Directeur Financier', approved_at=? WHERE id=?", [now_iso, line_id])
+    db.commit()
+    db.close()
+    return {"id": line_id, "status": "APPROVED"}
+
+@app.patch("/api/budget/lines/{line_id}")
+async def update_pme_budget_line(line_id: str, req: Request):
+    body = await req.json()
+    amt = round(float(body.get("amount") or 0), 3)
+    db = get_db()
+    _ensure_pme_budget_table(db)
+    db.execute("UPDATE budget_lines SET amount=? WHERE id=?", [amt, line_id])
+    db.commit()
+    db.close()
+    return {"id": line_id, "amount": amt}
+
+@app.post("/api/budget/lines/{line_id}/revisions")
+async def revise_pme_budget_line(line_id: str, req: Request):
+    body = await req.json()
+    amt = round(float(body.get("amount") or 0), 3)
+    reason = str(body.get("reason") or "Révision budgétaire")
+    now_iso = datetime.utcnow().isoformat() + "Z"
+    db = get_db()
+    _ensure_pme_budget_table(db)
+    old = db.execute("SELECT * FROM budget_lines WHERE id=?", [line_id]).fetchone()
+    if not old:
+        db.close()
+        raise HTTPException(404, "Ligne budgétaire introuvable")
+    new_id = f"bdg-{uuid.uuid4().hex[:8]}"
+    rev = int(old["revision_number"] or 1) + 1
+    db.execute(
+        """INSERT INTO budget_lines (id, period, account_code, amount, status, revision_number, supersedes_line_id, revision_reason, created_at, approved_at)
+           VALUES (?, ?, ?, ?, 'APPROVED', ?, ?, ?, ?, ?)""",
+        [new_id, old["period"], old["account_code"], amt, rev, line_id, reason, now_iso, now_iso]
+    )
+    db.commit()
+    db.close()
+    return {"id": new_id, "revisionNumber": rev}
+
 # ─── API IMMOBILISATIONS ──────────────────────────────────────────────────────
 @app.get("/api/immobilisations")
 def get_immobilisations():

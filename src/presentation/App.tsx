@@ -429,6 +429,22 @@ export interface AccountingVoucherHeader {
   entityCode: string;
 }
 
+// Alignement de la case entité des logiciels métiers sur les entités tunisiennes de SAFE_PME_Express
+const PME_ALIGNED_ENTITY_LABELS: Record<string, { code: string; name: string }> = {
+  '00000000-0000-4000-8000-000000000001': { code: 'SAFE-GRP-TN', name: 'SAFE Groupe PME Tunisie (Consolidation Entreprises Tunisiennes)' },
+  'f3a4d90d-440c-4f3c-9c56-ae72507ca6c2': { code: 'TN01', name: 'Safe Tunisie Industries SARL' },
+  '77f3cca0-fbd1-4ac6-b0df-ae1989064834': { code: 'SAFE-AG-001', name: 'SAFE Agro Sfax SARL' },
+  'e852ede0-addb-462a-b553-3027fa17e36c': { code: 'SAFE-AR-001', name: 'SAFE Métallurgie Ariana SARL' },
+  'ee0e28cf-0205-46f2-a00d-f5ce9b4255e8': { code: 'SAFE-SO-001', name: 'SAFE Textile & Confection Sousse SARL' },
+  '4bc39577-acdf-495a-8cca-a593a28a8435': { code: 'SAFE-DL-001', name: 'SAFE Distribution Tunis Lac SARL' },
+};
+
+function alignEntityForApp<T extends { id: string; code: string; name: string }>(entity: T, app: SafeStandaloneAppId): T {
+  if (app === 'ALL') return entity;
+  const mapped = PME_ALIGNED_ENTITY_LABELS[entity.id];
+  return mapped ? { ...entity, code: mapped.code, name: mapped.name } : entity;
+}
+
 // Filtre strict d'entités tunisiennes (logiciels métiers de la suite SAFE)
 export const isTunisianEntity = (e: { code?: string; name?: string; country?: string } | null | undefined): boolean => {
   if (!e) return false;
@@ -993,7 +1009,7 @@ export const App: React.FC = () => {
           return { id: entity.id, name: entity.name, code: entity.code };
         });
         const entities = standaloneApp !== 'ALL'
-          ? rawEntities.filter(isTunisianEntity)
+          ? rawEntities.map((e) => alignEntityForApp(e, standaloneApp)).filter(isTunisianEntity)
           : rawEntities;
         if (!active) return;
         setLoginEntities(entities);
@@ -2864,6 +2880,7 @@ export const App: React.FC = () => {
                   {loginOptionsLoading ? 'Chargement des entités…' : loginEntities.length ? text('chooseCompany') : text('noCompaniesConfigured')}
                 </option>
                 {loginEntities
+                  .map((e) => alignEntityForApp(e, standaloneApp))
                   .filter((e) => standaloneApp === 'ALL' || isTunisianEntity(e))
                   .map((entity) => (
                     <option key={entity.id} value={entity.id}>{entity.name} ({entity.code})</option>
