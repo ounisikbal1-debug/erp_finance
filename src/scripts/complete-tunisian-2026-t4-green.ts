@@ -250,6 +250,7 @@ async function main() {
       });
     }
 
+    const purchNum = `ACH-${entity.code}-2026-1201`;
     const jePurchNum = `JE-ACH-${entity.code}-202612`;
     let jePurch = await prisma.journalEntry.findUnique({ where: { entryNumber: jePurchNum } });
     if (!jePurch) {
@@ -273,7 +274,6 @@ async function main() {
     }
 
     // Facture d'achat 2026-12 (3 000 HT + 570 TVA 19% récupérable)
-    const purchNum = `ACH-${entity.code}-2026-1201`;
     const existingPurch = await prisma.purchaseInvoice.findFirst({ where: { entityId: entity.id, invoiceNumber: purchNum } });
     let purchId = existingPurch?.id;
     if (!existingPurch) {

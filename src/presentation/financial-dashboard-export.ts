@@ -123,10 +123,11 @@ interface AgingSnapshot {
     vendorName?: string;
     counterpartyCode?: string;
     counterpartyName?: string;
-    issueDate: string | null;
+    issueDate?: string | null;
+    postedAt?: string | null;
     dueDate: string | null;
     daysOverdue: number | null;
-    status: string;
+    status?: string;
     totalAmount: number | null;
     paidAmount: number | null;
     outstandingAmount: number | null;
@@ -137,7 +138,7 @@ interface AgingSnapshot {
     openInvoiceCount: number;
     invalidInvoiceCount: number;
     invalidPaymentCount: number;
-    dueDateMissingCount: number;
+    dueDateMissingCount?: number;
   };
 }
 
@@ -250,24 +251,27 @@ export function isAdvancedFinancialAnalysisPayload(value: unknown): value is Adv
 export function isAgingSnapshotPayload(value: unknown): value is AgingSnapshot {
   if (!isRecord(value) || !isRecord(value.entity) || !isRecord(value.totals)
     || !isRecord(value.coverage) || !Array.isArray(value.invoices)) return false;
-  const amounts = ['outstanding', 'notDue', 'days1To30', 'days31To60', 'days61To90', 'over90', 'unknownDueDate'];
+  const requiredAmounts = ['outstanding', 'notDue', 'days1To30', 'days31To60', 'days61To90', 'over90'];
   return typeof value.entity.name === 'string'
     && typeof value.entity.currencyCode === 'string'
     && typeof value.asOf === 'string'
-    && amounts.every((key) => isAmount(value.totals[key]))
+    && requiredAmounts.every((key) => isAmount(value.totals[key]))
+    && (value.totals.unknownDueDate === undefined || isAmount(value.totals.unknownDueDate))
     && Number.isSafeInteger(value.totals.openInvoiceCount)
-    && ['sourceInvoiceCount', 'openInvoiceCount', 'invalidInvoiceCount', 'invalidPaymentCount', 'dueDateMissingCount']
+    && ['sourceInvoiceCount', 'openInvoiceCount', 'invalidInvoiceCount', 'invalidPaymentCount']
       .every((key) => Number.isSafeInteger(value.coverage[key]))
+    && (value.coverage.dueDateMissingCount === undefined || Number.isSafeInteger(value.coverage.dueDateMissingCount))
     && value.invoices.every((item) => isRecord(item)
       && typeof item.invoiceNumber === 'string'
       && (
         (typeof item.customerCode === 'string' && typeof item.customerName === 'string')
         || (typeof item.vendorCode === 'string' && typeof item.vendorName === 'string')
       )
-      && (item.issueDate === null || typeof item.issueDate === 'string')
+      && (item.issueDate === undefined || item.issueDate === null || typeof item.issueDate === 'string')
+      && (item.postedAt === undefined || item.postedAt === null || typeof item.postedAt === 'string')
       && (item.dueDate === null || typeof item.dueDate === 'string')
       && (item.daysOverdue === null || Number.isSafeInteger(item.daysOverdue))
-      && typeof item.status === 'string'
+      && (item.status === undefined || typeof item.status === 'string')
       && isAmount(item.totalAmount)
       && isAmount(item.paidAmount)
       && isAmount(item.outstandingAmount)
@@ -315,17 +319,17 @@ function agingSheet(
   const data: Array<Record<string, string | number>> = [
     { Type: 'Synthèse', Facture: 'Encours total', Tiers: `${aging.totals.openInvoiceCount} facture(s) ouverte(s)`, 'Restant dû': formatAmount(aging.totals.outstanding), Devise: currencyCode },
     ...bucketLabels.map(({ key, label }) => ({
-      Type: 'Tranche', Facture: label, 'Restant dû': formatAmount(aging.totals[key]), Devise: currencyCode,
+      Type: 'Tranche', Facture: label, 'Restant dû': formatAmount(aging.totals[key] ?? 0), Devise: currencyCode,
     })),
     ...aging.invoices.map((invoice) => ({
       Type: 'Facture',
       Facture: invoice.invoiceNumber,
       'Code tiers': invoice.counterpartyCode ?? invoice.customerCode ?? invoice.vendorCode ?? '',
       Tiers: invoice.counterpartyName ?? invoice.customerName ?? invoice.vendorName ?? '',
-      'Date facture': invoice.issueDate ?? 'Inconnue',
+      'Date facture': invoice.issueDate ?? invoice.postedAt ?? 'Inconnue',
       Échéance: invoice.dueDate ?? 'Non renseignée',
       'Retard (jours)': invoice.daysOverdue ?? 'Indisponible',
-      Statut: invoice.status,
+      Statut: invoice.status ?? 'POSTED',
       Total: formatAmount(invoice.totalAmount),
       Réglé: formatAmount(invoice.paidAmount),
       'Restant dû': formatAmount(invoice.outstandingAmount),
