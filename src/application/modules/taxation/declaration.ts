@@ -91,7 +91,7 @@ export class TaxDeclarationError extends Error {
   }
 }
 
-const roundToMillimes = (amount: number) => Math.round(amount * 1000) / 1000;
+export const roundToMillimes = (amount: number) => Math.round(amount * 1000) / 1000;
 
 function isValidJournalAmount(amount: number): boolean {
   const millimes = Math.round(amount * 1000);
