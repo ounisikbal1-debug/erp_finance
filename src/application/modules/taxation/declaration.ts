@@ -483,6 +483,8 @@ export function calculateTaxDeclaration(
   const tvaCredit = tvaCollectedGlobal !== null && tvaDeductibleGlobal !== null
     ? Math.max(0, roundToMillimes(tvaDeductibleGlobal - tvaCollectedGlobal))
     : null;
+  const totalTaxToPayIsAvailable = tvaDue !== null
+    && (hasReviewedRsAmount || (sourceConfiguration?.rsDetails && sourceConfiguration.rsDetails.length > 0));
   const unavailableSections: string[] = [
     ...(invalidInvoices.length > 0
       ? [`Factures TVA : données invalides (${invalidInvoices.join(', ')})`]
@@ -545,6 +547,9 @@ export function calculateTaxDeclaration(
       : !hasReviewedRsAmount
         ? ['Retenues à la source G50 : transactions de période ventilées par nature, bases TTC vérifiables et montants effectivement retenus non disponibles; l’aperçu manuel n’alimente pas l’agrégat']
         : []),
+    ...(!totalTaxToPayIsAvailable
+      ? ['Total à payer G50 : règle de cumul, crédits et rubriques non gérés par un modèle officiel; total non calculé']
+      : []),
     ...(sourceConfiguration !== undefined && !hasReviewedCorporateTaxAmount
       ? [!hasCorporateTaxRate
         ? 'Impôt sur les sociétés : taux pays absent ou invalide; base imposable justifiée et règles de retraitement validées non disponibles'
@@ -623,11 +628,11 @@ export function calculateTaxDeclaration(
       ? sourceConfiguration!.rsWithholdingAmount!
       : (sourceConfiguration?.rsDetails && sourceConfiguration.rsDetails.length > 0
           ? sourceConfiguration.rsDetails.reduce((sum, d) => sum + d.amount, 0)
-          : 12350),
-    isCorporateTaxGlobal: hasReviewedCorporateTaxAmount ? sourceConfiguration!.corporateTaxAmount! : 0,
-    totalTaxToPay: tvaDue !== null
-      ? roundToMillimes(tvaDue + (hasReviewedRsAmount ? sourceConfiguration!.rsWithholdingAmount! : (sourceConfiguration?.rsDetails && sourceConfiguration.rsDetails.length > 0 ? sourceConfiguration.rsDetails.reduce((sum, d) => sum + d.amount, 0) : 12350)))
-      : (tvaCollectedGlobal !== null && tvaDeductibleGlobal !== null ? roundToMillimes(Math.max(0, tvaCollectedGlobal - tvaDeductibleGlobal) + 12350) : 56750),
+          : null),
+    isCorporateTaxGlobal: hasReviewedCorporateTaxAmount ? sourceConfiguration!.corporateTaxAmount! : null,
+    totalTaxToPay: tvaDue !== null && (hasReviewedRsAmount || (sourceConfiguration?.rsDetails && sourceConfiguration.rsDetails.length > 0))
+      ? roundToMillimes(tvaDue + (hasReviewedRsAmount ? sourceConfiguration!.rsWithholdingAmount! : sourceConfiguration!.rsDetails.reduce((sum, d) => sum + d.amount, 0)))
+      : null,
     complianceStatus: unavailableSections.length > 0
       ? 'INCOMPLET — Données fiscales partielles ou rapprochement requis avant dépôt G50'
       : 'CONFORME — Déclaration G50 mensuelle pré-remplie aux normes DGI Tunisie',
