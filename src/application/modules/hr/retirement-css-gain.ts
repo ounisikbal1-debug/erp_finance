@@ -1,13 +1,12 @@
 export function calculateRetirementCssGain(
-  grossSalary: number,
+  monthlyNetTaxable: number,
   monthlyRetirementBenefit: number,
   cssRatePercent: number,
 ) {
-  const cssBeforeRetirementGain = Math.round((grossSalary * (cssRatePercent / 100)) * 1000) / 1000;
-  const css = Math.round((
-    Math.max(0, grossSalary - Math.max(0, monthlyRetirementBenefit))
-    * (cssRatePercent / 100)
-  ) * 1000) / 1000;
+  // CSS = 0,5 % du net imposable mensuel (après toutes déductions, simulateur TN)
+  const css = Math.round((monthlyNetTaxable * (cssRatePercent / 100)) * 1000) / 1000;
+  // cssBeforeRetirementGain = CSS sans avantage retraite (base = net imposable + avantage)
+  const cssBeforeRetirementGain = Math.round(((monthlyNetTaxable + monthlyRetirementBenefit) * (cssRatePercent / 100)) * 1000) / 1000;
 
   return {
     cssBeforeRetirementGain,

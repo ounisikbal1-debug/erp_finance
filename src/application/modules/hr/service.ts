@@ -104,7 +104,7 @@ export class HrService {
     }
 
     // 3. Salaire Brut = Base + Présence + Transport + Autres Primes
-    const grossSalary = Math.round((baseSalary + presenceBonus + transportBonus + extraPrimesCotisables) * 1000) / 1000;
+    const grossSalary = baseSalary + presenceBonus + transportBonus + extraPrimesCotisables;
 
     // 4. Retenue CNSS (9.68% du Salaire Brut)
     const employeeCnss = Math.round((grossSalary * (cfg.employeeCnssRate / 100)) * 1000) / 1000;
@@ -144,12 +144,12 @@ export class HrService {
 
     // Measure the IRPP relief attributable only to complementary retirement contributions.
     const brackets = country.taxBrackets;
-    const { annualTax: annualIrpp, details: bracketDetails } = calculateProgressiveTax(annualNetTaxable, brackets);
+    const { annualTax: annualIrpp, details: bracketDetails } = calculateProgressiveTax(Math.ceil(annualNetTaxable), brackets);
     const monthlyIrpp = Math.round((annualIrpp / 12) * 1000) / 1000;
     const annualDeductionsWithoutRetirement = annualProfExpenses + annualHeadOfFamily + annualChildren + annualParents
       + Math.min(extraAvantagesFiscaux * 12, 10000);
     const annualNetTaxableWithoutRetirement = Math.max(0, annualTaxableGross - annualDeductionsWithoutRetirement);
-    const annualIrppWithoutRetirement = calculateProgressiveTax(annualNetTaxableWithoutRetirement, brackets).annualTax;
+    const annualIrppWithoutRetirement = calculateProgressiveTax(Math.ceil(annualNetTaxableWithoutRetirement), brackets).annualTax;
     const irppBeforeRetirementGain = Math.round((annualIrppWithoutRetirement / 12) * 1000) / 1000;
     const gainIrpp = Math.max(0, Math.round((irppBeforeRetirementGain - monthlyIrpp) * 1000) / 1000);
 
@@ -159,7 +159,7 @@ export class HrService {
     );
     const monthlyRetirementBenefit = Math.round((annualRetirementBenefit / 12) * 1000) / 1000;
     const { cssBeforeRetirementGain, css, gainCss } = calculateRetirementCssGain(
-      grossSalary,
+      monthlyNetTaxable,
       monthlyRetirementBenefit,
       cfg.cssRate,
     );
@@ -170,8 +170,8 @@ export class HrService {
     // 15. Salaire Net avant retenues de prêts
     const intermediateNet = Math.round((grossSalary - employeeCnss - totalTaxesAfterGains + extraPrimesNonCotisables) * 1000) / 1000;
 
-    // 16. Total Retenues (CNSS + Impôts après gains + Prêt/Avances + Cotisation Retraite Salariale)
-    const totalDeductions = Math.round((employeeCnss + totalTaxesAfterGains + extraRetenues + retirementBonusDeduction) * 1000) / 1000;
+    // 16. Total Retenues (CNSS + Impôts après gains + Prêt/Avances + Cotisation Retraite Salariale + Avantages fiscaux)
+    const totalDeductions = Math.round((employeeCnss + totalTaxesAfterGains + extraRetenues + retirementBonusDeduction + extraAvantagesFiscaux) * 1000) / 1000;
 
     // 17. Salaire Net Définitif
     const finalNetSalary = Math.round((grossSalary + extraPrimesNonCotisables - totalDeductions) * 1000) / 1000;
