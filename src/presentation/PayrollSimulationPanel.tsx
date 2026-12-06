@@ -676,8 +676,8 @@ export default function PayrollSimulationPanel({
     update: (value: number) => void;
   }> = [
     { label: 'Salaire de base', value: inputs.baseSalary, step: '0.001', update: (baseSalary) => updateInputs({ baseSalary }) },
-    { label: 'Prime de présence', value: inputs.presenceBonus, step: '0.001', update: (presenceBonus) => updateInputs({ presenceBonus }) },
-    { label: 'Avantage transport domicile-travail', value: inputs.transportBonus, step: '0.001', update: (transportBonus) => updateInputs({ transportBonus }) },
+    { label: 'Prime de Présence', value: inputs.presenceBonus, step: '0.001', update: (presenceBonus) => updateInputs({ presenceBonus }) },
+    { label: 'Prime de Transport', value: inputs.transportBonus, step: '0.001', update: (transportBonus) => updateInputs({ transportBonus }) },
     { label: 'Enfants à charge', value: inputs.childrenCount, step: '1', update: (childrenCount) => updateInputs({ childrenCount }) },
   ];
   // Calcul instantané en temps réel avec les taux modulables de la feuille
@@ -1514,7 +1514,7 @@ export default function PayrollSimulationPanel({
               </label>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', color: '#334155', fontWeight: 700, fontSize: '0.82rem' }}>
-                Prime de présence (DT)
+                Prime de Présence (DT)
                 <input
                   type="number"
                   min="0"
@@ -1526,7 +1526,7 @@ export default function PayrollSimulationPanel({
               </label>
 
               <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', color: '#334155', fontWeight: 700, fontSize: '0.82rem' }}>
-                Avantage transport domicile-travail (DT)
+                Prime de Transport (DT)
                 <input
                   type="number"
                   min="0"
@@ -2503,7 +2503,7 @@ export default function PayrollSimulationPanel({
                 </tr>
                 <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                   <td style={{ padding: '6px' }}>1020</td>
-                  <td style={{ padding: '6px' }}>Prime de présence</td>
+                  <td style={{ padding: '6px' }}>Prime de Présence</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>{inputs.presenceBonus.toFixed(3)}</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>—</td>
                   <td style={{ padding: '6px', textAlign: 'right', fontWeight: 700 }}>{inputs.presenceBonus.toFixed(3)}</td>
@@ -2513,7 +2513,7 @@ export default function PayrollSimulationPanel({
                 </tr>
                 <tr style={{ borderBottom: '1px solid #E2E8F0' }}>
                   <td style={{ padding: '6px' }}>1030</td>
-                  <td style={{ padding: '6px' }}>Prime de transport</td>
+                  <td style={{ padding: '6px' }}>Prime de Transport</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>{inputs.transportBonus.toFixed(3)}</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>—</td>
                   <td style={{ padding: '6px', textAlign: 'right', fontWeight: 700 }}>{inputs.transportBonus.toFixed(3)}</td>
