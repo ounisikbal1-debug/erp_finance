@@ -786,10 +786,10 @@ export default function PayrollSimulationPanel({
     ['Retraite complémentaire', -result.retirementBonusDeduction],
     ['Net imposable', result.netImposable],
     ['IRPP avant gain retraite', result.irppBeforeRetirementGain],
-    ['Gain IRPP retraite complémentaire', -result.gainIrpp],
+    ['Gain IRPP', -result.gainIrpp],
     ['IRPP retenu après gain', result.irpp],
     ['CSS avant gain retraite', result.cssBeforeRetirementGain],
-    ['Gain CSS retraite complémentaire', -result.gainCss],
+    ['Gain CSS', -result.gainCss],
     ['CSS retenue après gain', result.css],
     ['Impôts avant gains', result.totalImpots],
     ['Impôts après gains', result.totalImpotsApresGains],
@@ -2568,7 +2568,7 @@ export default function PayrollSimulationPanel({
                 </tr>
                 <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F0FDF4' }}>
                   <td style={{ padding: '6px' }}>9050</td>
-                  <td style={{ padding: '6px', color: '#166534', fontWeight: 600 }}>Gain / IRPP (Avantage fiscal)</td>
+                  <td style={{ padding: '6px', color: '#166534', fontWeight: 600 }}>Gain IRPP</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>{result.retirementBonusDeduction.toFixed(3)}</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>Économie</td>
                   <td style={{ padding: '6px', textAlign: 'right', color: '#166534', fontWeight: 700 }}>+{result.gainIrpp.toFixed(3)}</td>
@@ -2588,7 +2588,7 @@ export default function PayrollSimulationPanel({
                 </tr>
                 <tr style={{ borderBottom: '1px solid #E2E8F0', background: '#F0FDF4' }}>
                   <td style={{ padding: '6px' }}>9450</td>
-                  <td style={{ padding: '6px', color: '#166534', fontWeight: 600 }}>Gain / CSS (Avantage fiscal)</td>
+                  <td style={{ padding: '6px', color: '#166534', fontWeight: 600 }}>Gain CSS</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>{result.retirementBonusDeduction.toFixed(3)}</td>
                   <td style={{ padding: '6px', textAlign: 'right' }}>Économie</td>
                   <td style={{ padding: '6px', textAlign: 'right', color: '#166534', fontWeight: 700 }}>+{result.gainCss.toFixed(3)}</td>

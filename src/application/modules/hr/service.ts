@@ -265,6 +265,8 @@ export class HrService {
           netImposable: monthlyNetTaxable,
           irpp: monthlyIrpp,
           css,
+          gainIrpp,
+          gainCss,
           employerCnss,
           foprolos,
           netSalary: finalNetSalary,
