@@ -16,7 +16,7 @@ const tunisianBrackets = [
 ];
 
 describe('progressive payroll tax calculation', () => {
-  it('excludes qualifying commute transport from IRPP only starting in January 2026', async () => {
+  it('transport en espèces toujours imposable et cotisable (2025-12 et 2026-01)', async () => {
     const originalCountryLookup = Object.getOwnPropertyDescriptor(prisma.countryProfile, 'findUnique');
     Object.defineProperty(prisma.countryProfile, 'findUnique', {
       configurable: true,
@@ -42,26 +42,26 @@ describe('progressive payroll tax calculation', () => {
     });
 
     try {
-      const currentResult = await HrService.calculatePayroll({
-        countryCode: 'TN',
-        period: '2026-01',
-        baseSalary: 2500,
-        presenceBonus: 0,
-        transportBonus: 100,
-      });
-      assert.equal(currentResult.grossSalary, 2600);
-      assert.equal(currentResult.employeeCnss, 251.68);
-      assert.equal(currentResult.taxableGross, 2248.32);
-
-      const historicalResult = await HrService.calculatePayroll({
+      const result2025 = await HrService.calculatePayroll({
         countryCode: 'TN',
         period: '2025-12',
         baseSalary: 2500,
         presenceBonus: 0,
         transportBonus: 100,
       });
-      assert.equal(historicalResult.taxableGross, 2348.32);
-      assert.equal(currentResult.css, historicalResult.css);
+      assert.equal(result2025.grossSalary, 2600);
+      assert.equal(result2025.employeeCnss, 251.68);
+      assert.equal(result2025.taxableGross, 2348.32);
+
+      const result2026 = await HrService.calculatePayroll({
+        countryCode: 'TN',
+        period: '2026-01',
+        baseSalary: 2500,
+        presenceBonus: 0,
+        transportBonus: 100,
+      });
+      assert.equal(result2026.taxableGross, 2348.32);
+      assert.equal(result2025.css, result2026.css);
     } finally {
       if (originalCountryLookup) Object.defineProperty(prisma.countryProfile, 'findUnique', originalCountryLookup);
       else Reflect.deleteProperty(prisma.countryProfile, 'findUnique');
