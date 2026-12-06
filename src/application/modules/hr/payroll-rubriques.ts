@@ -1,7 +1,7 @@
 import { HrRequestError } from './errors';
 import { MAX_PAYROLL_AMOUNT } from './payroll-amount';
 
-const CATEGORIES = ['PRIME', 'PRIME_NON_COTISABLE', 'AVANTAGE_FISCAL', 'RETENUE'] as const;
+const CATEGORIES = ['PRIME', 'PRIME_NON_COTISABLE', 'AVANTAGE_FISCAL', 'AVANTAGE_TRANSPORT', 'RETENUE'] as const;
 
 export interface PayrollRubriqueInput {
   code: string;

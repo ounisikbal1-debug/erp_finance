@@ -17,7 +17,7 @@ export interface PayrollCalculationInput {
   dependentParents?: number;
   rubriques?: Array<{
     code: string;
-    category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'RETENUE';
+    category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'AVANTAGE_TRANSPORT' | 'RETENUE';
     amount: number;
   }>;
 }

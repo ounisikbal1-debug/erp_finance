@@ -104,4 +104,106 @@ describe('progressive payroll tax calculation', () => {
     ]);
     assert.ok(Math.abs(result.details[1].taxableInBracket - 0.001) < 1e-9);
   });
+
+  it('avantage transport imposable en 2025-12', async () => {
+    const originalCountryLookup = Object.getOwnPropertyDescriptor(prisma.countryProfile, 'findUnique');
+    Object.defineProperty(prisma.countryProfile, 'findUnique', {
+      configurable: true,
+      value: async () => ({
+        code: 'TN',
+        name: 'Tunisie',
+        currencyCode: 'TND',
+        currencySymbol: 'DT',
+        payrollConfig: {
+          employeeCnssRate: 9.68,
+          employerCnssRate: 17.07,
+          employerWorkAccidentRate: 0.5,
+          foprolosRate: 1,
+          cssRate: 0.5,
+          profExpensesRate: 10,
+          profExpensesMaxCap: 2000,
+          headOfFamilyDeduction: 300,
+          childDeduction: 100,
+          parentDeduction: 450,
+        },
+        taxBrackets: tunisianBrackets,
+      }),
+    });
+
+    try {
+      const result = await HrService.calculatePayroll({
+        countryCode: 'TN',
+        period: '2025-12',
+        baseSalary: 2000,
+        presenceBonus: 0,
+        transportBonus: 0,
+        maritalStatus: 'SINGLE',
+        isHeadOfFamily: false,
+        childrenCount: 0,
+        dependentParents: 0,
+        rubriques: [
+          { code: 'AVANTAGE_TRANSPORT_TEST', label: 'Avantage transport test', category: 'AVANTAGE_TRANSPORT', amount: 100 },
+        ],
+      });
+      assert.equal(result.grossSalary, 2100);
+      assert.equal(result.employeeCnss, 203.28);
+      assert.ok(Math.abs(result.irpp - 289.858) < 0.0015, `irpp: attendu 289.858, obtenu ${result.irpp}`);
+      assert.ok(Math.abs(result.css - 8.65) < 0.0015, `css: attendu 8.65, obtenu ${result.css}`);
+      assert.ok(Math.abs(result.netSalary - 1598.212) < 0.002, `netSalary: attendu 1598.212, obtenu ${result.netSalary}`);
+    } finally {
+      if (originalCountryLookup) Object.defineProperty(prisma.countryProfile, 'findUnique', originalCountryLookup);
+      else Reflect.deleteProperty(prisma.countryProfile, 'findUnique');
+    }
+  });
+
+  it('avantage transport exonéré en 2026-01', async () => {
+    const originalCountryLookup = Object.getOwnPropertyDescriptor(prisma.countryProfile, 'findUnique');
+    Object.defineProperty(prisma.countryProfile, 'findUnique', {
+      configurable: true,
+      value: async () => ({
+        code: 'TN',
+        name: 'Tunisie',
+        currencyCode: 'TND',
+        currencySymbol: 'DT',
+        payrollConfig: {
+          employeeCnssRate: 9.68,
+          employerCnssRate: 17.07,
+          employerWorkAccidentRate: 0.5,
+          foprolosRate: 1,
+          cssRate: 0.5,
+          profExpensesRate: 10,
+          profExpensesMaxCap: 2000,
+          headOfFamilyDeduction: 300,
+          childDeduction: 100,
+          parentDeduction: 450,
+        },
+        taxBrackets: tunisianBrackets,
+      }),
+    });
+
+    try {
+      const result = await HrService.calculatePayroll({
+        countryCode: 'TN',
+        period: '2026-01',
+        baseSalary: 2000,
+        presenceBonus: 0,
+        transportBonus: 0,
+        maritalStatus: 'SINGLE',
+        isHeadOfFamily: false,
+        childrenCount: 0,
+        dependentParents: 0,
+        rubriques: [
+          { code: 'AVANTAGE_TRANSPORT_TEST', label: 'Avantage transport test', category: 'AVANTAGE_TRANSPORT', amount: 100 },
+        ],
+      });
+      assert.equal(result.grossSalary, 2100);
+      assert.equal(result.employeeCnss, 203.28);
+      assert.ok(Math.abs(result.irpp - 261.688) < 0.0015, `irpp: attendu 261.688, obtenu ${result.irpp}`);
+      assert.ok(Math.abs(result.css - 8.15) < 0.0015, `css: attendu 8.15, obtenu ${result.css}`);
+      assert.ok(Math.abs(result.netSalary - 1626.882) < 0.002, `netSalary: attendu 1626.882, obtenu ${result.netSalary}`);
+    } finally {
+      if (originalCountryLookup) Object.defineProperty(prisma.countryProfile, 'findUnique', originalCountryLookup);
+      else Reflect.deleteProperty(prisma.countryProfile, 'findUnique');
+    }
+  });
 });

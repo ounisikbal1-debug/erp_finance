@@ -19,7 +19,7 @@ import { buildPayrollRegister, isEmployeeEmployedDuringPeriod } from './payroll-
 export interface RubriqueItem {
   code: string;
   label?: string;
-  category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'RETENUE';
+  category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'AVANTAGE_TRANSPORT' | 'RETENUE';
   amount: number;
 }
 
@@ -93,25 +93,29 @@ export class HrService {
     let extraPrimesNonCotisables = 0;
     let extraAvantagesFiscaux = 0;
     let extraRetenues = 0;
+    let extraAvantagesTransport = 0;
 
     for (const r of rubriques) {
       const amt = Number(r.amount) || 0;
       if (r.category === 'PRIME') extraPrimesCotisables += amt;
       else if (r.category === 'PRIME_NON_COTISABLE') extraPrimesNonCotisables += amt;
       else if (r.category === 'AVANTAGE_FISCAL') extraAvantagesFiscaux += amt;
+      else if (r.category === 'AVANTAGE_TRANSPORT') extraAvantagesTransport += amt;
       else if (r.category === 'RETENUE') extraRetenues += amt;
     }
 
     // 3. Salaire Brut = Base + Présence + Transport + Autres Primes
-    const grossSalary = baseSalary + presenceBonus + transportBonus + extraPrimesCotisables;
+    const grossSalaryWithoutTransportAdvantage = baseSalary + presenceBonus + transportBonus + extraPrimesCotisables;
+    const grossSalary = grossSalaryWithoutTransportAdvantage + extraAvantagesTransport;
 
     // 4. Retenue CNSS (9.68% du Salaire Brut)
     const employeeCnss = Math.round((grossSalary * (cfg.employeeCnssRate / 100)) * 1000) / 1000;
 
     // 5. Brut imposable = Salaire Brut - CNSS (9.68%) — le transport en espèces est toujours imposable
+    const transportAdvantageExempt = payrollPeriod >= '2026-01' ? extraAvantagesTransport : 0;
     const taxableGross = Math.max(
       0,
-      Math.round((grossSalary - employeeCnss) * 1000) / 1000,
+      Math.round((grossSalary - employeeCnss - transportAdvantageExempt) * 1000) / 1000,
     );
 
     // Base annuelle pour les abattements
@@ -132,7 +136,7 @@ export class HrService {
     const monthlyParents = Math.round((annualParents / 12) * 1000) / 1000;
 
     // 8. Prime Retraite Complémentaire (Salaire Brut * 4% déductible fiscalement)
-    const retirementBonusDeduction = Math.round((grossSalary * retirementRate) * 1000) / 1000;
+    const retirementBonusDeduction = Math.round((grossSalaryWithoutTransportAdvantage * retirementRate) * 1000) / 1000;
     const annualRetirementDeduction = Math.min((retirementBonusDeduction + extraAvantagesFiscaux) * 12, 100000.0);
 
     // 9. Net Imposable Annuel & Mensuel
