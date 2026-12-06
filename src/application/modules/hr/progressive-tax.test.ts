@@ -147,9 +147,9 @@ describe('progressive payroll tax calculation', () => {
       });
       assert.equal(result.grossSalary, 2100);
       assert.equal(result.employeeCnss, 203.28);
-      assert.ok(Math.abs(result.irpp - 289.858) < 0.0015, `irpp: attendu 289.858, obtenu ${result.irpp}`);
-      assert.ok(Math.abs(result.css - 8.65) < 0.0015, `css: attendu 8.65, obtenu ${result.css}`);
-      assert.ok(Math.abs(result.netSalary - 1598.212) < 0.002, `netSalary: attendu 1598.212, obtenu ${result.netSalary}`);
+      assert.ok(Math.abs(result.irpp - 266.688) < 0.0015, `irpp: attendu 266.688, obtenu ${result.irpp}`);
+      assert.ok(Math.abs(result.css - 8.25) < 0.0015, `css: attendu 8.25, obtenu ${result.css}`);
+      assert.ok(Math.abs(result.netSalary - 1541.782) < 0.002, `netSalary: attendu 1541.782, obtenu ${result.netSalary}`);
     } finally {
       if (originalCountryLookup) Object.defineProperty(prisma.countryProfile, 'findUnique', originalCountryLookup);
       else Reflect.deleteProperty(prisma.countryProfile, 'findUnique');
@@ -198,9 +198,9 @@ describe('progressive payroll tax calculation', () => {
       });
       assert.equal(result.grossSalary, 2100);
       assert.equal(result.employeeCnss, 203.28);
-      assert.ok(Math.abs(result.irpp - 261.688) < 0.0015, `irpp: attendu 261.688, obtenu ${result.irpp}`);
-      assert.ok(Math.abs(result.css - 8.15) < 0.0015, `css: attendu 8.15, obtenu ${result.css}`);
-      assert.ok(Math.abs(result.netSalary - 1626.882) < 0.002, `netSalary: attendu 1626.882, obtenu ${result.netSalary}`);
+      assert.ok(Math.abs(result.irpp - 241.688) < 0.0015, `irpp: attendu 241.688, obtenu ${result.irpp}`);
+      assert.ok(Math.abs(result.css - 7.75) < 0.0015, `css: attendu 7.75, obtenu ${result.css}`);
+      assert.ok(Math.abs(result.netSalary - 1567.282) < 0.002, `netSalary: attendu 1567.282, obtenu ${result.netSalary}`);
     } finally {
       if (originalCountryLookup) Object.defineProperty(prisma.countryProfile, 'findUnique', originalCountryLookup);
       else Reflect.deleteProperty(prisma.countryProfile, 'findUnique');

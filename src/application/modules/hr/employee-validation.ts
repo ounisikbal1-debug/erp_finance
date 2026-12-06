@@ -25,7 +25,7 @@ export interface EmployeeTerminationInput {
 
 export interface PayslipRubriqueInput {
   code: string;
-  category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'RETENUE';
+  category: 'PRIME' | 'PRIME_NON_COTISABLE' | 'AVANTAGE_FISCAL' | 'AVANTAGE_TRANSPORT' | 'RETENUE';
   amount: number;
 }
 
@@ -194,6 +194,7 @@ export function validatePayslipRubriques(data: unknown): PayslipRubriqueInput[] 
       rubrique.category !== 'PRIME' &&
       rubrique.category !== 'PRIME_NON_COTISABLE' &&
       rubrique.category !== 'AVANTAGE_FISCAL' &&
+      rubrique.category !== 'AVANTAGE_TRANSPORT' &&
       rubrique.category !== 'RETENUE'
     ) {
       throw new HrRequestError(`La catégorie de rubrique est invalide à la ligne ${index + 1}`, 400);
