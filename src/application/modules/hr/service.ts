@@ -11,7 +11,6 @@ import { isUniqueConstraintViolation } from './payslip-uniqueness';
 import { HrRequestError } from './errors';
 import { assertPayrollConfigurationAvailable, getPayrollAvailability } from './payroll-availability';
 import { calculateProgressiveTax } from './progressive-tax';
-import { calculateRetirementCssGain } from './retirement-css-gain';
 import { validatePayrollCalculationInput } from './payroll-input';
 import { validatePayrollRubriqueInput, validatePayrollRubriqueList } from './payroll-rubriques';
 import { mergePayrollRubriquesForCountry, normalizePayrollCountryCode } from './country-payroll-rubriques';
@@ -135,37 +134,35 @@ export class HrService {
 
     // 8. Prime Retraite Complémentaire (Salaire Brut * 4% déductible fiscalement)
     const retirementBonusDeduction = Math.round((grossSalary * retirementRate) * 1000) / 1000;
-    const annualRetirementDeduction = Math.min((retirementBonusDeduction + extraAvantagesFiscaux) * 12, 10000.0);
+    const annualRetirementDeduction = Math.min((retirementBonusDeduction + extraAvantagesFiscaux) * 12, 100000.0);
 
     // 9. Net Imposable Annuel & Mensuel
     const annualDeductions = annualProfExpenses + annualHeadOfFamily + annualChildren + annualParents + annualRetirementDeduction;
     const annualNetTaxable = Math.max(0, annualTaxableGross - annualDeductions);
     const monthlyNetTaxable = Math.round((annualNetTaxable / 12) * 1000) / 1000;
 
-    // Measure the IRPP relief attributable only to complementary retirement contributions.
+    // Measure the IRPP/CSS relief attributable to all fiscal advantages (retirement + life insurance + savings).
     const brackets = country.taxBrackets;
     const { annualTax: annualIrpp, details: bracketDetails } = calculateProgressiveTax(Math.ceil(annualNetTaxable), brackets);
     const monthlyIrpp = Math.round((annualIrpp / 12) * 1000) / 1000;
-    const annualDeductionsWithoutRetirement = annualProfExpenses + annualHeadOfFamily + annualChildren + annualParents
-      + Math.min(extraAvantagesFiscaux * 12, 10000);
-    const annualNetTaxableWithoutRetirement = Math.max(0, annualTaxableGross - annualDeductionsWithoutRetirement);
-    const annualIrppWithoutRetirement = calculateProgressiveTax(Math.ceil(annualNetTaxableWithoutRetirement), brackets).annualTax;
-    const irppBeforeRetirementGain = Math.round((annualIrppWithoutRetirement / 12) * 1000) / 1000;
-    const gainIrpp = Math.max(0, Math.round((irppBeforeRetirementGain - monthlyIrpp) * 1000) / 1000);
+    // Base annuelle SANS aucun avantage fiscal (retraite + avantages fiscaux)
+    const annualNetTaxableWithoutAdvantage = Math.max(0, annualNetTaxable + annualRetirementDeduction);
+    const annualIrppWithoutAdvantage = calculateProgressiveTax(Math.ceil(annualNetTaxableWithoutAdvantage), brackets).annualTax;
+    const irppBeforeAdvantageGain = Math.round((annualIrppWithoutAdvantage / 12) * 1000) / 1000;
+    // Plancher IRPP : 45% de l'IRPP sans avantage (calculé sur l'annuel)
+    const irppFloorAnnual = annualIrppWithoutAdvantage * 0.45;
+    const irppRetainedAnnual = Math.max(annualIrpp, irppFloorAnnual);
+    const irppRetainedMonthly = Math.round((irppRetainedAnnual / 12) * 1000) / 1000;
+    const gainIrpp = Math.max(0, Math.round((irppBeforeAdvantageGain - irppRetainedMonthly) * 1000) / 1000);
 
-    const annualRetirementBenefit = Math.max(
-      0,
-      annualRetirementDeduction - Math.min(extraAvantagesFiscaux * 12, 10000),
-    );
-    const monthlyRetirementBenefit = Math.round((annualRetirementBenefit / 12) * 1000) / 1000;
-    const { cssBeforeRetirementGain, css, gainCss } = calculateRetirementCssGain(
-      monthlyNetTaxable,
-      monthlyRetirementBenefit,
-      cfg.cssRate,
-    );
-    const totalTaxes = Math.round((irppBeforeRetirementGain + cssBeforeRetirementGain) * 1000) / 1000;
+    // Mensuel sans avantage pour CSS
+    const monthlyNetTaxableWithoutAdvantage = Math.round((annualNetTaxableWithoutAdvantage / 12) * 1000) / 1000;
+    const cssBeforeAdvantageGain = Math.round((monthlyNetTaxableWithoutAdvantage * (cfg.cssRate / 100)) * 1000) / 1000;
+    const css = Math.round((monthlyNetTaxable * (cfg.cssRate / 100)) * 1000) / 1000;
+    const gainCss = Math.max(0, Math.round((cssBeforeAdvantageGain - css) * 1000) / 1000);
+    const totalTaxes = Math.round((irppBeforeAdvantageGain + cssBeforeAdvantageGain) * 1000) / 1000;
     const totalGain = Math.round((gainIrpp + gainCss) * 1000) / 1000;
-    const totalTaxesAfterGains = Math.max(0, Math.round((monthlyIrpp + css) * 1000) / 1000);
+    const totalTaxesAfterGains = Math.max(0, Math.round((irppRetainedMonthly + css) * 1000) / 1000);
 
     // 15. Salaire Net avant retenues de prêts
     const intermediateNet = Math.round((grossSalary - employeeCnss - totalTaxesAfterGains + extraPrimesNonCotisables) * 1000) / 1000;
@@ -190,7 +187,7 @@ export class HrService {
       transportBonus,
       retirementBonusDeduction,
       retirementRatePct: retirementRate * 100,
-      annualRetirementContributionDeduction: annualRetirementBenefit,
+      annualRetirementContributionDeduction: Math.max(0, annualRetirementDeduction - Math.min(extraAvantagesFiscaux * 12, 100000)),
       // Total Brut
       grossSalary,
       // Retenue sociale
@@ -204,10 +201,10 @@ export class HrService {
       netImposable: monthlyNetTaxable,
       annualNetTaxable,
       // Fiscalité
-      irpp: monthlyIrpp,
-      irppBeforeRetirementGain,
+      irpp: irppRetainedMonthly,
+      irppBeforeAdvantageGain,
       css,
-      cssBeforeRetirementGain,
+      cssBeforeAdvantageGain,
       totalImpots: totalTaxes,
       gainIrpp,
       gainCss,
@@ -466,8 +463,8 @@ export class HrService {
           complementaryRetirementRate: calculated.retirementRatePct,
           retirementContribution: calculated.retirementBonusDeduction,
           annualRetirementContributionDeduction: calculated.annualRetirementContributionDeduction,
-          irppBeforeRetirementGain: calculated.irppBeforeRetirementGain,
-          cssBeforeRetirementGain: calculated.cssBeforeRetirementGain,
+          irppBeforeAdvantageGain: calculated.irppBeforeAdvantageGain,
+          cssBeforeAdvantageGain: calculated.cssBeforeAdvantageGain,
           gainIrpp: calculated.gainIrpp,
           gainCss: calculated.gainCss,
           calculationSnapshot: JSON.stringify(calculated.calculationSnapshot),
@@ -479,8 +476,8 @@ export class HrService {
         retirementContribution: calculated.retirementBonusDeduction,
         annualRetirementContributionDeduction: calculated.annualRetirementContributionDeduction,
         complementaryRetirementRate: calculated.retirementRatePct,
-        irppBeforeRetirementGain: calculated.irppBeforeRetirementGain,
-        cssBeforeRetirementGain: calculated.cssBeforeRetirementGain,
+        irppBeforeAdvantageGain: calculated.irppBeforeAdvantageGain,
+        cssBeforeAdvantageGain: calculated.cssBeforeAdvantageGain,
         gainIrpp: calculated.gainIrpp,
         gainCss: calculated.gainCss,
       };
