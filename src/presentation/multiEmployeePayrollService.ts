@@ -15,6 +15,10 @@ export interface PayrollSimulationInputs {
   childrenCount: number;
   dependentParents: number;
   complementaryRetirementRate: number;
+  period?: string;
+  rubriques?: Array<{ code: string; category: string; amount: number }>;
+  insuranceContractLabel?: string;
+  insuranceCompanyName?: string;
 }
 
 export interface CustomPayrollRates {
@@ -117,65 +121,100 @@ export function calculateSinglePayslip(
   rates: CustomPayrollRates,
   countryCode = 'TN',
 ): MultiEmployeePayrollResult {
-  const grossSalary = round3((Number(inputs.baseSalary) || 0) + (Number(inputs.presenceBonus) || 0) + (Number(inputs.transportBonus) || 0));
+  const baseSalary = Number(inputs.baseSalary) || 0;
+  const presenceBonus = Number(inputs.presenceBonus) || 0;
+  const transportBonus = Number(inputs.transportBonus) || 0;
+
+  // Accumulate rubriques by category (aligned with service.ts)
+  let extraPrimesCotisables = 0;
+  let extraPrimesNonCotisables = 0;
+  let extraAvantagesFiscaux = 0;
+  let extraAvantagesTransport = 0;
+  let extraRetenues = 0;
+  for (const r of (inputs.rubriques ?? [])) {
+    const amt = Number(r.amount) || 0;
+    if (r.category === 'PRIME') extraPrimesCotisables += amt;
+    else if (r.category === 'PRIME_NON_COTISABLE') extraPrimesNonCotisables += amt;
+    else if (r.category === 'AVANTAGE_FISCAL') extraAvantagesFiscaux += amt;
+    else if (r.category === 'AVANTAGE_TRANSPORT') extraAvantagesTransport += amt;
+    else if (r.category === 'RETENUE') extraRetenues += amt;
+  }
+
+  const grossSalaryWithoutTransportAdvantage = round3(baseSalary + presenceBonus + transportBonus + extraPrimesCotisables);
+  const grossSalary = round3(grossSalaryWithoutTransportAdvantage + extraAvantagesTransport);
+
   const employeeCnss = round3(grossSalary * (rates.cnssEmployeeRate / 100));
-  const taxableGross = Math.max(0, round3(grossSalary - employeeCnss));
+  const payrollPeriod = inputs.period ?? new Date().toISOString().slice(0, 7);
+  const transportAdvantageExempt = payrollPeriod >= '2026-01' ? extraAvantagesTransport : 0;
+  const taxableGross = Math.max(0, round3(grossSalary - employeeCnss - transportAdvantageExempt));
   const annualTaxableGross = taxableGross * 12;
   const annualProfExpenses = Math.min(annualTaxableGross * (rates.profExpensesRate / 100), rates.profExpensesMaxCap);
   const annualFamilyDeductions = (inputs.isHeadOfFamily ? rates.headOfFamilyDeduction : 0)
-    + ((Number(inputs.childrenCount) || 0) * rates.childDeduction);
+    + ((Number(inputs.childrenCount) || 0) * rates.childDeduction)
+    + ((Number(inputs.dependentParents) || 0) * rates.parentDeduction);
 
   const benefitRate = Math.max(0, Number(inputs.complementaryRetirementRate) || 0);
-  // Calcul de l’Avantage fiscal assis sur le Salaire Brut Total (Base + Primes) selon le contrat mutuelle spécifique du salarié
-  const retirementBonusDeduction = round3(grossSalary * (benefitRate / 100));
+  const retirementBonusDeduction = round3(grossSalaryWithoutTransportAdvantage * (benefitRate / 100));
+  const annualRetirementDeduction = Math.min((retirementBonusDeduction + extraAvantagesFiscaux) * 12, 100000);
 
-  const annualNetBeforeGain = Math.max(0, annualTaxableGross - annualProfExpenses - annualFamilyDeductions);
-  const annualNetAfterGain = Math.max(0, annualNetBeforeGain - retirementBonusDeduction * 12);
+  const annualDeductions = annualProfExpenses + annualFamilyDeductions + annualRetirementDeduction;
+  const annualNetTaxable = Math.max(0, annualTaxableGross - annualDeductions);
+  const monthlyNetTaxable = round3((annualNetTaxable / 12) * 1000) / 1000;
 
   const calcAnnualIrpp = (annualNet: number) => {
     let total = 0;
     for (const b of rates.irppBrackets) {
-      if (annualNet > b.min) {
-        total += Math.max(0, Math.min(annualNet, b.max) - b.min) * (b.rate / 100);
+      const min = b.min ?? 0;
+      const max = b.max ?? Infinity;
+      if (annualNet > min) {
+        total += Math.max(0, Math.min(annualNet, max) - min) * (b.rate / 100);
       }
     }
     return total;
   };
 
-  const irppBeforeRetirementGain = round3(calcAnnualIrpp(annualNetBeforeGain) / 12);
-  const irpp = round3(calcAnnualIrpp(annualNetAfterGain) / 12);
-  const cssBeforeRetirementGain = round3((annualNetBeforeGain * (rates.cssRate / 100)) / 12);
-  const css = round3((annualNetAfterGain * (rates.cssRate / 100)) / 12);
+  const annualIrpp = calcAnnualIrpp(Math.ceil(annualNetTaxable));
+  const monthlyIrpp = round3((annualIrpp / 12) * 1000) / 1000;
 
-  const gainIrpp = Math.max(0, round3(irppBeforeRetirementGain - irpp));
+  // Base annuelle SANS aucun avantage fiscal (retraite + avantages fiscaux)
+  const annualNetTaxableWithoutAdvantage = Math.max(0, annualNetTaxable + annualRetirementDeduction);
+  const annualIrppWithoutAdvantage = calcAnnualIrpp(Math.ceil(annualNetTaxableWithoutAdvantage));
+  const irppBeforeRetirementGain = round3((annualIrppWithoutAdvantage / 12) * 1000) / 1000;
+
+  // Plancher IRPP : 45% de l'IRPP sans avantage
+  const irppFloorAnnual = annualIrppWithoutAdvantage * 0.45;
+  const irppRetainedAnnual = Math.max(annualIrpp, irppFloorAnnual);
+  const irppRetainedMonthly = round3((irppRetainedAnnual / 12) * 1000) / 1000;
+  const gainIrpp = Math.max(0, round3(irppBeforeRetirementGain - irppRetainedMonthly));
+
+  const monthlyNetTaxableWithoutAdvantage = round3((annualNetTaxableWithoutAdvantage / 12) * 1000) / 1000;
+  const cssBeforeRetirementGain = round3((monthlyNetTaxableWithoutAdvantage * (rates.cssRate / 100)) * 1000) / 1000;
+  const css = round3((monthlyNetTaxable * (rates.cssRate / 100)) * 1000) / 1000;
   const gainCss = Math.max(0, round3(cssBeforeRetirementGain - css));
+
   const totalImpots = round3(irppBeforeRetirementGain + cssBeforeRetirementGain);
   const totalGain = round3(gainIrpp + gainCss);
-  const totalImpotsApresGains = round3(irpp + css);
-
-  // 1- Assurance Décès = 0.5% * Total brut (100% Charge Patronale)
-  const assuranceDeces = round3(grossSalary * (rates.assuranceDecesRate / 100));
-  // 2- Assurance Invalidité = 0.78400752510838% * Total Brut (100% Charge Patronale)
-  const assuranceInvalidite = round3(grossSalary * (rates.assuranceInvaliditeRate / 100));
-  // 3- Assurance Maladie = 0.0048212520380679 * Total Brut (100% Charge Patronale)
-  const effectiveMaladieRate = rates.assuranceMaladieRate < 0.01 ? rates.assuranceMaladieRate * 100 : rates.assuranceMaladieRate;
-  const assuranceMaladie = round3(grossSalary * (effectiveMaladieRate / 100));
-
-  // Assurance Compl. Mutuelle Salariale = Taux de retraite complémentaire (%) * salaire brut (spécifique au salarié)
-  const employeeInsurance = retirementBonusDeduction;
-  const parentACharge = round3(((Number(inputs.dependentParents) || 0) * rates.parentDeduction) / 12);
-  const intermediateNet = round3(grossSalary - employeeCnss - irpp - css);
-  // Retenues salariales : les 3 assurances sont exclusivement patronales
-  const totalRetenue = round3(employeeCnss + irpp + css + employeeInsurance + parentACharge);
-  const netSalary = round3(grossSalary - totalRetenue);
+  const totalImpotsApresGains = round3(irppRetainedMonthly + css);
 
   // Charges patronales
   const employerCnss = round3(grossSalary * (rates.cnssEmployerRate / 100));
   const workAccident = round3(grossSalary * (rates.workAccidentRate / 100));
   const foprolos = round3(grossSalary * (rates.foprolosRate / 100));
+
+  // Assurances patronales
+  const assuranceDeces = round3(grossSalary * (rates.assuranceDecesRate / 100));
+  const assuranceInvalidite = round3(grossSalary * (rates.assuranceInvaliditeRate / 100));
+  const effectiveMaladieRate = rates.assuranceMaladieRate < 0.01 ? rates.assuranceMaladieRate * 100 : rates.assuranceMaladieRate;
+  const assuranceMaladie = round3(grossSalary * (effectiveMaladieRate / 100));
   const totalAssurancesPatronales = round3(assuranceDeces + assuranceInvalidite + assuranceMaladie);
   const totalEmployerCharges = round3(employerCnss + workAccident + foprolos + totalAssurancesPatronales);
   const totalCoutGlobal = round3(grossSalary + totalEmployerCharges);
+
+  const employeeInsurance = retirementBonusDeduction;
+  const parentACharge = round3(((Number(inputs.dependentParents) || 0) * rates.parentDeduction) / 12);
+  const intermediateNet = round3(grossSalary - employeeCnss - totalImpotsApresGains + extraPrimesNonCotisables);
+  const totalRetenue = round3(employeeCnss + totalImpotsApresGains + extraRetenues + retirementBonusDeduction + extraAvantagesFiscaux);
+  const netSalary = round3(grossSalary + extraPrimesNonCotisables - totalRetenue);
 
   return {
     country: countryCode,
@@ -188,8 +227,8 @@ export function calculateSinglePayslip(
     chefDeFamille: round3((inputs.isHeadOfFamily ? rates.headOfFamilyDeduction : 0) / 12),
     enfantACharge: round3(((Number(inputs.childrenCount) || 0) * rates.childDeduction) / 12),
     retirementBonusDeduction,
-    netImposable: round3(annualNetAfterGain / 12),
-    irpp,
+    netImposable: round3(annualNetTaxable / 12),
+    irpp: irppRetainedMonthly,
     irppBeforeRetirementGain,
     css,
     cssBeforeRetirementGain,
