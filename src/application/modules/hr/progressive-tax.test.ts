@@ -147,6 +147,8 @@ describe('progressive payroll tax calculation', () => {
       });
       assert.equal(result.grossSalary, 2100);
       assert.equal(result.employeeCnss, 203.28);
+      assert.ok(Math.abs(result.employerContributions.employerCnss - 368.97) < 0.002, `employerCnss: attendu 368.97, obtenu ${result.employerContributions.employerCnss}`);
+      assert.ok(Math.abs(result.employerContributions.foprolos - 21) < 0.002, `foprolos: attendu 21, obtenu ${result.employerContributions.foprolos}`);
       assert.ok(Math.abs(result.irpp - 266.688) < 0.0015, `irpp: attendu 266.688, obtenu ${result.irpp}`);
       assert.ok(Math.abs(result.css - 8.25) < 0.0015, `css: attendu 8.25, obtenu ${result.css}`);
       assert.ok(Math.abs(result.netSalary - 1541.782) < 0.002, `netSalary: attendu 1541.782, obtenu ${result.netSalary}`);
@@ -198,6 +200,8 @@ describe('progressive payroll tax calculation', () => {
       });
       assert.equal(result.grossSalary, 2100);
       assert.equal(result.employeeCnss, 203.28);
+      assert.ok(Math.abs(result.employerContributions.employerCnss - 368.97) < 0.002, `employerCnss: attendu 368.97, obtenu ${result.employerContributions.employerCnss}`);
+      assert.ok(Math.abs(result.employerContributions.foprolos - 21) < 0.002, `foprolos: attendu 21, obtenu ${result.employerContributions.foprolos}`);
       assert.ok(Math.abs(result.irpp - 241.688) < 0.0015, `irpp: attendu 241.688, obtenu ${result.irpp}`);
       assert.ok(Math.abs(result.css - 7.75) < 0.0015, `css: attendu 7.75, obtenu ${result.css}`);
       assert.ok(Math.abs(result.netSalary - 1567.282) < 0.002, `netSalary: attendu 1567.282, obtenu ${result.netSalary}`);
