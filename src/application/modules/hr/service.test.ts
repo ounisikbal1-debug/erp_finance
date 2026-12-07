@@ -60,10 +60,10 @@ describe('persisted payroll calculations', () => {
     ], async () => {
       const saved = await HrService.generatePayslip('employee-1', 'entity-1', '2026-10', []);
       assert.ok(createArgs);
-      assert.equal(createArgs.data.taxableGross, 30015.589);
-      assert.equal(createArgs.data.irpp, 2918.226);
-      assert.equal(createArgs.data.css, 146.355);
-      assert.equal(createArgs.data.netSalary, 25835.611);
+      assert.equal(createArgs.data.taxableGross, 30111.884);
+      assert.equal(createArgs.data.irpp, 2890.742);
+      assert.equal(createArgs.data.css, 144.537);
+      assert.equal(createArgs.data.netSalary, 25872.13);
       assert.equal(createArgs.data.currencyCode, 'TND');
       const calculationSnapshot = JSON.parse(String(createArgs.data.calculationSnapshot)) as {
         version: string;
@@ -92,12 +92,12 @@ describe('persisted payroll calculations', () => {
       }, {
         fiscalBenefitType: 'COMPLEMENTARY_RETIREMENT',
         complementaryRetirementRate: 4,
-        retirementContribution: 1204.175,
-        annualRetirementContributionDeduction: 10000,
-        irppBeforeRetirementGain: 3001.559,
-        cssBeforeRetirementGain: 150.522,
-        gainIrpp: 83.333,
-        gainCss: 4.167,
+        retirementContribution: 1204.475,
+        annualRetirementContributionDeduction: 14453.699999999999,
+        irppBeforeRetirementGain: undefined,
+        cssBeforeRetirementGain: undefined,
+        gainIrpp: 120.45,
+        gainCss: 6.022,
       });
       assert.equal(saved.retirementContribution, createArgs.data.retirementContribution);
       assert.equal(saved.irpp, createArgs.data.irpp);

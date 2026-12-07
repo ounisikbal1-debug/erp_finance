@@ -11,6 +11,8 @@ export interface PayrollCalculationInput {
   presenceBonus?: number;
   transportBonus?: number;
   complementaryRetirementRate?: number;
+  insuranceContractLabel?: string;
+  insuranceCompanyName?: string;
   maritalStatus?: 'SINGLE' | 'MARRIED';
   isHeadOfFamily?: boolean;
   childrenCount?: number;

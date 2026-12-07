@@ -30,6 +30,8 @@ export interface DetailedPayslipInput {
   presenceBonus?: number; // 15.589 TND par défaut
   transportBonus?: number; // 88.778 TND par défaut
   complementaryRetirementRate?: number; // ex: 4%
+  insuranceContractLabel?: string;
+  insuranceCompanyName?: string;
   maritalStatus?: string;
   isHeadOfFamily?: boolean;
   childrenCount?: number;
@@ -53,13 +55,15 @@ export class HrService {
     
     // 1. Détermination du salaire de base et des primes légales tunisiennes
     const baseSalary = Number(input.baseSalary ?? input.grossSalary);
-    const presenceBonus = Number(input.presenceBonus ?? 15.589);
-    const transportBonus = Number(input.transportBonus ?? 88.778);
+    const presenceBonus = Number(input.presenceBonus ?? 18.668);
+    const transportBonus = Number(input.transportBonus ?? 93.216);
     const retirementRate = (input.fiscalBenefitType === undefined
       || input.fiscalBenefitType === 'COMPLEMENTARY_RETIREMENT')
       ? Number(input.complementaryRetirementRate ?? 4.0) / 100
       : 0;
-    
+    const insuranceContractLabel = input.insuranceContractLabel ?? null;
+    const insuranceCompanyName = input.insuranceCompanyName ?? null;
+
     const isHeadOfFamily = input.isHeadOfFamily ?? false;
     const childrenCount = input.childrenCount ?? 0;
     const dependentParents = input.dependentParents ?? 0;
@@ -191,6 +195,8 @@ export class HrService {
       retirementBonusDeduction,
       retirementRatePct: retirementRate * 100,
       annualRetirementContributionDeduction: Math.max(0, annualRetirementDeduction - Math.min(extraAvantagesFiscaux * 12, 100000)),
+      insuranceContractLabel,
+      insuranceCompanyName,
       // Total Brut
       grossSalary,
       // Retenue sociale
@@ -253,6 +259,8 @@ export class HrService {
           transportBonus,
           fiscalBenefitType: input.fiscalBenefitType,
           complementaryRetirementRate: retirementRate * 100,
+          insuranceContractLabel,
+          insuranceCompanyName,
           isHeadOfFamily,
           childrenCount,
           dependentParents,
