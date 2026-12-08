@@ -556,11 +556,7 @@ async function parsePdfContent(file: File): Promise<Array<Record<string, unknown
   const pdfjsLib = await import('pdfjs-dist');
   if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
     try {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-        'pdfjs-dist/build/pdf.worker.min.mjs',
-        /* @ts-expect-error import.meta requires ESM module option */
-        import.meta.url,
-      ).toString();
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdfjs-dist/build/pdf.worker.min.mjs';
     } catch {
       // ignore
     }

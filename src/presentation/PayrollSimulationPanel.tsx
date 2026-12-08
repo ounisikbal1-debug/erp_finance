@@ -11,6 +11,7 @@ import {
   exportMultiEmployeeResultsCSV,
   type MultiEmployeeRecord,
   type MultiEmployeeTotals,
+  type PayrollSimulationInputs,
 } from './multiEmployeePayrollService';
 import {
   canUsePayrollCalculator,
@@ -190,6 +191,139 @@ function loadSavedCustomRates(): CustomPayrollRates {
 
 function round3(val: number): number {
   return Math.round(val * 1000) / 1000;
+}
+
+const RUBRIQUE_CATEGORIES = [
+  { value: 'PRIME', label: 'Prime (cotisable)' },
+  { value: 'PRIME_NON_COTISABLE', label: 'Prime non cotisable' },
+  { value: 'AVANTAGE_FISCAL', label: 'Avantage fiscal' },
+  { value: 'AVANTAGE_TRANSPORT', label: 'Avantage transport' },
+  { value: 'RETENUE', label: 'Retenue' },
+] as const;
+
+function RubriqueEditor({
+  rubriques,
+  onChange,
+}: {
+  rubriques: PayrollSimulationInputs['rubriques'];
+  onChange: (rubriques: PayrollSimulationInputs['rubriques']) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [draft, setDraft] = useState({ code: '', category: 'PRIME' as PayrollSimulationInputs['rubriques'][0]['category'], amount: 0 });
+
+  const handleOpenNew = () => {
+    setDraft({ code: '', category: 'PRIME', amount: 0 });
+    setEditingIdx(null);
+    setIsOpen(true);
+  };
+
+  const handleEdit = (idx: number, r: { code: string; category: string; amount: number }) => {
+    setDraft({ code: r.code, category: r.category as PayrollSimulationInputs['rubriques'][0]['category'], amount: r.amount });
+    setEditingIdx(idx);
+    setIsOpen(true);
+  };
+
+  const handleDelete = (idx: number) => {
+    onChange(rubriques.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = () => {
+    if (!draft.code.trim() || draft.amount <= 0) return;
+    const newRubrique = { code: draft.code.trim(), category: draft.category, amount: draft.amount };
+    if (editingIdx !== null) {
+      onChange(rubriques.map((r, i) => (i === editingIdx ? newRubrique : r)));
+    } else {
+      onChange([...rubriques, newRubrique]);
+    }
+    setIsOpen(false);
+    setEditingIdx(null);
+  };
+
+  const handleCancel = () => {
+    setIsOpen(false);
+    setEditingIdx(null);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleOpenNew}
+        style={{
+          padding: '4px 10px',
+          background: '#2563EB',
+          color: '#FFFFFF',
+          border: 'none',
+          borderRadius: '4px',
+          fontSize: '0.72rem',
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        + Rubrique
+      </button>
+      {rubriques.length > 0 && (
+        <div style={{ marginTop: '6px', fontSize: '0.68rem', color: '#64748B' }}>
+          {rubriques.map((r, i) => (
+            <div key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginRight: '8px', marginBottom: '4px' }}>
+              <span style={{ fontWeight: 600 }}>{r.code}</span>
+              <span style={{ background: '#F1F5F9', padding: '1px 5px', borderRadius: '3px', fontSize: '0.62rem' }}>{r.category}</span>
+              <span>{r.amount.toFixed(3)}</span>
+              <button type="button" onClick={() => handleEdit(i, r)} style={{ padding: '0 4px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#2563EB', fontSize: '0.7rem' }}>✎</button>
+              <button type="button" onClick={() => handleDelete(i)} style={{ padding: '0 4px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: '0.7rem' }}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {isOpen && (
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, onClick: handleCancel }}>
+          <div style={{ background: '#FFFFFF', borderRadius: '8px', padding: '16px', minWidth: '340px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', onClick: (e) => e.stopPropagation() }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: '0.9rem', fontWeight: 700 }}>{editingIdx !== null ? 'Modifier rubrique' : 'Ajouter rubrique'}</h4>
+            <div style={{ display: 'grid', gap: '10px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
+                Code
+                <input
+                  type="text"
+                  value={draft.code}
+                  onChange={(e) => setDraft({ ...draft, code: e.target.value })}
+                  style={{ padding: '6px 8px', border: '1px solid #CBD5E1', borderRadius: '4px', fontSize: '0.8rem' }}
+                  placeholder="ex: PRIME_ANCIENNETE"
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
+                Catégorie
+                <select
+                  value={draft.category}
+                  onChange={(e) => setDraft({ ...draft, category: e.target.value as PayrollSimulationInputs['rubriques'][0]['category'] })}
+                  style={{ padding: '6px 8px', border: '1px solid #CBD5E1', borderRadius: '4px', fontSize: '0.8rem' }}
+                >
+                  {RUBRIQUE_CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600 }}>
+                Montant (DT)
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={draft.amount}
+                  onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value) || 0 })}
+                  style={{ padding: '6px 8px', border: '1px solid #CBD5E1', borderRadius: '4px', fontSize: '0.8rem' }}
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
+              <button type="button" onClick={handleCancel} style={{ padding: '6px 12px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '4px', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
+              <button type="button" onClick={handleSave} style={{ padding: '6px 12px', background: '#2563EB', color: '#FFFFFF', border: 'none', borderRadius: '4px', fontWeight: 600, cursor: 'pointer' }}>{editingIdx !== null ? 'Enregistrer' : 'Ajouter'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 function computePayslipFromCustomRates(
@@ -2241,6 +2375,7 @@ export default function PayrollSimulationPanel({
                   <th style={{ padding: '8px 10px' }}>Salarié</th>
                   <th style={{ padding: '8px 10px' }}>Situation Fam. (Spécifique)</th>
                   <th style={{ padding: '8px 10px' }}>Contrat Mutuelle / Retraite Compl. (%)</th>
+                  <th style={{ padding: '8px 10px', minWidth: '200px' }}>Rubriques (Code / Catégorie / Montant)</th>
                   <th style={{ padding: '8px 10px', textAlign: 'right' }}>Salaire Brut (DT)</th>
                   <th style={{ padding: '8px 10px', textAlign: 'right' }}>CNSS Salarié</th>
                   <th style={{ padding: '8px 10px', textAlign: 'right' }}>Mutuelle Sal. (10200)</th>
@@ -2329,6 +2464,12 @@ export default function PayrollSimulationPanel({
                             <span>%</span>
                           </div>
                         </td>
+                        <td style={{ padding: '6px 8px', minWidth: '200px' }}>
+                          <RubriqueEditor
+                            rubriques={emp.inputs.rubriques ?? []}
+                            onChange={(rubriques) => handleUpdateMultiEmployee(emp.id, { rubriques })}
+                          />
+                        </td>
                         <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700 }}>
                           {res ? res.grossSalary.toFixed(3) : '—'}
                         </td>
@@ -2381,7 +2522,7 @@ export default function PayrollSimulationPanel({
               </tbody>
               <tfoot>
                 <tr style={{ background: '#F1F5F9', fontWeight: 800, borderTop: '2px solid #CBD5E1' }}>
-                  <td colSpan={4} style={{ padding: '10px' }}>
+                  <td colSpan={5} style={{ padding: '10px' }}>
                     TOTAL ({multiTotals.count} Salariés)
                   </td>
                   <td style={{ padding: '10px', textAlign: 'right' }}>{multiTotals.totalGross.toFixed(3)} DT</td>

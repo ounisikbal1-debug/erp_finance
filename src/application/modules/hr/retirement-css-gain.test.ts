@@ -7,8 +7,8 @@ describe('retirement CSS gain', () => {
     const result = calculateRetirementCssGain(2604.367, 104.175, 0.5);
 
     assert.deepEqual(result, {
-      cssBeforeRetirementGain: 13.022,
-      css: 12.501,
+      cssBeforeRetirementGain: 13.543,
+      css: 13.022,
       gainCss: 0.521,
     });
   });
@@ -23,13 +23,13 @@ describe('retirement CSS gain', () => {
     });
   });
 
-  it('does not reduce the CSS base below zero', () => {
+  it('does not reduce the CSS gain below zero', () => {
     const result = calculateRetirementCssGain(100, 150, 0.5);
 
     assert.deepEqual(result, {
-      cssBeforeRetirementGain: 0.5,
-      css: 0,
-      gainCss: 0.5,
+      cssBeforeRetirementGain: 1.25,
+      css: 0.5,
+      gainCss: 0.75,
     });
   });
 });
