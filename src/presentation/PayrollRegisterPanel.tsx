@@ -100,7 +100,7 @@ const DEFAULT_RATES: StoredCustomRates = {
   cssRate: 0.5,
   assuranceDecesRate: 0.5,
   assuranceInvaliditeRate: 0.78400752510838,
-  assuranceMaladieRate: 0.48212520380679,
+  assuranceMaladieRate: 4.8212520380679,
   irppBrackets: [
     { min: 0, max: 5000, rate: 0 },
     { min: 5000, max: 10000, rate: 15 },
@@ -150,8 +150,8 @@ function computeRowFromGross(
   const css = r3((annualNet * (rates.cssRate / 100)) / 12);
   const decesRate = rates.assuranceDecesRate ?? 0.5;
   const invRate = rates.assuranceInvaliditeRate ?? 0.78400752510838;
-  const rawMaladie = rates.assuranceMaladieRate ?? 0.48212520380679;
-  const effectiveMaladie = rawMaladie < 0.01 ? rawMaladie * 100 : rawMaladie;
+  const rawMaladie = rates.assuranceMaladieRate ?? 4.8212520380679;
+  const effectiveMaladie = rawMaladie;
   const assDeces = r3(grossSalary * (decesRate / 100));
   const assInv = r3(grossSalary * (invRate / 100));
   const assMaladie = r3(grossSalary * (effectiveMaladie / 100));

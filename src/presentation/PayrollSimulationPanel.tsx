@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   parseMultiEmployeeFile,
   calculateAllEmployees,
@@ -452,6 +452,15 @@ export default function PayrollSimulationPanel({
   accessToken: string | null;
   entityId?: string | null;
 }) {
+  const [headerMatricule, setHeaderMatricule] = React.useState<string>('EMP-5553388');
+  const [headerJobTitle, setHeaderJobTitle] = React.useState<string>('Collaborateur Cadre / Senior');
+  const [headerSocialSec, setHeaderSocialSec] = React.useState<string>('12780984-03');
+  const [headerLastName, setHeaderLastName] = React.useState<string>('');
+  const [headerFirstName, setHeaderFirstName] = React.useState<string>('');
+  const [headerAddress, setHeaderAddress] = React.useState<string>('');
+  const [headerSeniority, setHeaderSeniority] = React.useState<string>('');
+  const [headerRemainingLeave, setHeaderRemainingLeave] = React.useState<string>('0');
+
   const [inputs, setInputs] = useState(INITIAL_INPUTS);
   const [availability, setAvailability] = useState<PayrollAvailability | null>(null);
   const [availabilityError, setAvailabilityError] = useState('');
@@ -1633,6 +1642,16 @@ export default function PayrollSimulationPanel({
                 Impact direct sur le Brut, la Retraite Compl. et l’Assiette Fiscale
               </span>
             </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 12px', margin: '10px 0 12px', padding: '10px', background: '#F8FAFC', borderRadius: '6px', border: '1px solid #CBD5E1' }}>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Nom <input type="text" value={headerLastName} onChange={(e) => setHeaderLastName(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Prénom <input type="text" value={headerFirstName} onChange={(e) => setHeaderFirstName(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Matricule <input type="text" value={headerMatricule} onChange={(e) => setHeaderMatricule(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Emploi <input type="text" value={headerJobTitle} onChange={(e) => setHeaderJobTitle(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Adresse <input type="text" value={headerAddress} onChange={(e) => setHeaderAddress(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Ancienneté <input type="text" value={headerSeniority} onChange={(e) => setHeaderSeniority(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>Congés Restants <input type="text" value={headerRemainingLeave} onChange={(e) => setHeaderRemainingLeave(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+          <label style={{ fontSize: '0.78rem', fontWeight: 600 }}>N° Sécurité Sociale <input type="text" value={headerSocialSec} onChange={(e) => setHeaderSocialSec(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 2, padding: '4px 6px', fontWeight: 400 }} /></label>
+        </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: '5px', color: '#334155', fontWeight: 700, fontSize: '0.82rem' }}>
@@ -2607,13 +2626,17 @@ export default function PayrollSimulationPanel({
           </header>
 
           {/* Fiche Salarié & Situation */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px 16px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '10px 14px', marginBottom: '14px', fontSize: '0.8rem' }}>
-            <div><span style={{ color: '#64748B' }}>Matricule :</span> <strong>EMP-5553388</strong></div>
-            <div><span style={{ color: '#64748B' }}>Emploi :</span> <strong>Collaborateur Cadre / Senior</strong></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 16px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '6px', padding: '10px 14px', marginBottom: '14px', fontSize: '0.8rem' }}>
+            <div><span style={{ color: '#64748B' }}>Nom :</span> <strong>{headerLastName}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Prénom :</span> <strong>{headerFirstName}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Matricule :</span> <strong>{headerMatricule}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Emploi :</span> <strong>{headerJobTitle}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Adresse :</span> <strong>{headerAddress}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Ancienneté :</span> <strong>{headerSeniority}</strong></div>
+            <div><span style={{ color: '#64748B' }}>Congés Restants :</span> <strong>{headerRemainingLeave}</strong></div>
+            <div><span style={{ color: '#64748B' }}>N° Sécurité Sociale :</span> <strong>{headerSocialSec}</strong></div>
             <div><span style={{ color: '#64748B' }}>Situation :</span> <strong>{inputs.isHeadOfFamily ? 'Marié(e)' : 'Célibataire'}</strong></div>
             <div><span style={{ color: '#64748B' }}>Enfant(s) :</span> <strong>{inputs.childrenCount}</strong></div>
-            <div><span style={{ color: '#64748B' }}>Parents à charge :</span> <strong>{inputs.dependentParents > 0 ? `${inputs.dependentParents} à charge (${((inputs.dependentParents * customRates.parentDeduction) / 12).toFixed(3)} DT)` : '0'}</strong></div>
-            <div><span style={{ color: '#64748B' }}>N° Sécurité Sociale :</span> <strong>12780984-03</strong></div>
           </div>
 
           {/* Tableau multi-colonnes standard */}
@@ -2834,7 +2857,7 @@ export default function PayrollSimulationPanel({
           {/* Net à Payer & Footer */}
           <div style={{ marginTop: '1.2rem', padding: '12px 16px', background: '#0F172A', color: '#FFFFFF', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <div style={{ fontSize: '0.75rem', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>80500 Net à payer par virement</div>
+              <div style={{ fontSize: '0.75rem', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Net à payer par virement</div>
               <div style={{ fontSize: '0.8rem', color: '#E2E8F0', marginTop: 2 }}>DINARS TUNISIENS (TND)</div>
             </div>
             <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#38BDF8', letterSpacing: '-0.02em' }}>
@@ -2854,3 +2877,4 @@ export default function PayrollSimulationPanel({
     </>
   );
 }
+
